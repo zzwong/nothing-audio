@@ -1,0 +1,190 @@
+namespace nothing
+
+const PAPER: u32 = 0xe7e6df
+const ACCENT: u32 = 0xff6858
+const TEXT: u32 = 0xf5f4ee
+const SUB: u32 = 0xaaaab1
+const LINE: u32 = 0x353538
+
+fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
+fn text_style(size: f32, rgb: u32, face: u8) -> ui.Style {
+    ui.Style { color: .Some(ink(rgb)), font: ui.Font.sized(size, face) }
+}
+fn label(mut v: ui.View<Msg>, text: str, size: f32, color: u32, face: u8) {
+    v.label_styled(text, v.style(text_style(size, color, face)))
+}
+fn rule(mut v: ui.View<Msg>, key: str, rgb: u32) {
+    let style = v.style(ui.Style { bg: .Some(ink(rgb)) })
+    v.rect(key, ui.Box { h: .Fixed(1.0), style })
+}
+fn button_style(active: bool, height: f32) -> ui.Style {
+    ui.Style {
+        bg: .Some(ink(if active { TEXT } else { 0x29292d })),
+        hover_bg: .Some(ink(if active { 0xffffff } else { 0x39393d })),
+        border_w: 1.5, border: .Some(ui.Color.clear()), pressed_border: .Some(ink(ACCENT)),
+        radius: height * 0.5, pad: ui.Insets.xy(2.0, (height-17.0)*0.5),
+        font: ui.Font.aligned(13.0, if active { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center),
+        color: .Some(ink(if active { 0x171719 } else { 0xe5e4df }))
+    }
+}
+fn action_button(mut v: ui.View<Msg>, key: str, name: str, w: f32, msg: Msg) {
+    let style = v.style(ui.Style { radius: 8.0, ..button_style(false, 32.0) })
+    v.button_box(key, name, .Fixed(w), .Fixed(32.0), style, msg)
+}
+fn touch_style() -> ui.Style {
+    ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), border: .Some(ui.Color.clear()),
+        pressed_border: .Some(ink(ACCENT)), border_w: 1.5, radius: 8.0, pad: ui.Insets.zero() }
+}
+
+fn segment(mut v: ui.View<Msg>, s: Status, name: str, a: Action) {
+    let active = selected(a, s)
+    let style = v.style(ui.Style { radius: 7.0, bg: if active { .Some(ink(0x48484d)) } else { .Some(ui.Color.clear()) },
+        color: .Some(ink(if active { 0xffffff } else { 0xb7b7bf })),
+        hover_bg: .Some(ink(if active { 0x515157 } else { 0x333338 })),
+        font: ui.Font.aligned(13.0, if active { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center),
+        ..button_style(false, 30.0) })
+    v.button_box(argument(a), name, .Fill, .Fixed(30.0), style, .Click(a))
+    v.describe(if active { ui.SELECTED } else { 0u8 }, command(a))
+}
+
+// One hit target per illustrated choice. The drawing never intercepts input.
+fn tile(mut v: ui.View<Msg>, name: str, active: bool, a: Action, width: f32) {
+    let style = v.style(ui.Style { radius: 12.0,
+        bg: .Some(ink(if active { 0x352422 } else { 0x222225 })),
+        hover_bg: .Some(ink(if active { 0x422b28 } else { 0x2f2f34 })),
+        border: .Some(ink(if active { ACCENT } else { 0x2f2f33 })),
+        pressed_border: .Some(ink(TEXT)), border_w: 1.5,
+        color: .Some(ink(if active { TEXT } else { 0xc5c5ca })),
+        font: ui.Font.aligned(13.0, if active { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }, .Center),
+        pad: ui.Insets { top: 43.0, bottom: 8.0, left: 2.0, right: 2.0 } })
+    v.stack(argument(a), ui.Box { w: .Fixed(width), h: .Fixed(70.0) }) { mut v =>
+        v.button_box("button", name, .Fill, .Fill, style, .Click(a))
+        v.describe(if active { ui.SELECTED } else { 0u8 }, command(a))
+        v.canvas("symbol", ui.Size { w: width, h: 41.0 }) { mut c, _t =>
+            mode_symbol(mut c, a, width * 0.5, active)
+        }
+        v.decorative()
+    }
+}
+
+fn toggle(mut v: ui.View<Msg>, s: Status, title: str, note: str, on: Action, off: Action, narrow: bool) {
+    let active = selected(on, s)
+    let style = v.style(ui.Style { radius: 13.0,
+        bg: .Some(ink(if active { ACCENT } else { 0x424247 })),
+        hover_bg: .Some(ink(if active { 0xff8074 } else { 0x54545a })),
+        pressed_border: .Some(ink(0xffffff)), ..touch_style() })
+    v.row(command(on), ui.Box { align: .Center, gap: 14.0, h: .Fixed(42.0) }) { mut v =>
+        v.canvas("device-icon", ui.Size { w: 24.0, h: 24.0 }) { mut c, _t => device_icon(mut c, on) }
+        v.col("description", ui.Box { gap: 3.0 }) { mut v =>
+            label(mut v, title, 14.5, TEXT, ui.FACE_MEDIUM)
+            if !narrow { label(mut v, note, 12.5, SUB, ui.FACE_REGULAR) }
+        }
+        if available(on, s) {
+            v.stack("switch", ui.Box { w: .Fixed(44.0), h: .Fixed(25.0) }) { mut v =>
+                v.button_box("hit", title, .Fill, .Fill, style, .Click(if active { off } else { on }))
+                v.describe_switch(active)
+                v.canvas("thumb", ui.Size { w: 44.0, h: 25.0 }) { mut c, _t =>
+                    let x = if active { 31.5 } else { 12.5 }
+                    line(mut c, x, 12.5, x+0.1, 12.5, 18.0, 0xfaf9f6)
+                }
+                v.decorative()
+            }
+        } else { label(mut v, "Unavailable", 12.0, SUB, ui.FACE_REGULAR) }
+    }
+}
+
+fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let s = d.status
+    let narrow = width < 390.0
+    let group = v.style(ui.Style { radius: 10.0, bg: .Some(ink(0x222225)) })
+    let strip = ui.Box { gap: 2.0, style: group, pad: ui.Insets.all(3.0) }
+    let noise = s.anc != "off" && s.anc != "transparency" && s.anc != "unknown"
+    v.col("noise", ui.Box { gap: 10.0 }) { mut v =>
+        label(mut v, "Noise control", 18.0, TEXT, ui.FACE_SEMIBOLD)
+        if available(.Anc(1), s) {
+            let w = (width - 16.0)/3.0
+            v.row("modes", ui.Box { gap: 8.0 }) { mut v =>
+                tile(mut v, if narrow { "ANC" } else { "Cancellation" }, noise, .Anc(d.last_anc), w)
+                tile(mut v, if narrow { "Ambient" } else { "Transparency" }, s.anc == "transparency", .Anc(7), w)
+                tile(mut v, "Off", s.anc == "off", .Anc(5), w)
+            }
+            v.row("level", ui.Box { gap: 12.0, align: .Center, h: .Fixed(36.0) }) { mut v =>
+                if noise {
+                    if !narrow { label(mut v, "Strength", 13.0, SUB, ui.FACE_REGULAR) }
+                    v.row("steps", strip) { mut v =>
+                        segment(mut v, s, "Low", .Anc(3))
+                        segment(mut v, s, "Mid", .Anc(2))
+                        segment(mut v, s, "High", .Anc(1))
+                        segment(mut v, s, "Adaptive", .Anc(4))
+                    }
+                } else { label(mut v, if s.anc == "off" { "Noise processing is off." } else { "Hear your surroundings while listening." }, 13.0, SUB, ui.FACE_REGULAR) }
+            }
+        } else { label(mut v, "Unavailable", 13.0, SUB, ui.FACE_REGULAR) }
+    }
+    v.col("tuning", ui.Box { gap: 10.0 }) { mut v =>
+        v.row("eq-heading", ui.Box { align: .Center, h: .Fixed(32.0) }) { mut v =>
+            label(mut v, "Equalizer", 18.0, TEXT, ui.FACE_SEMIBOLD)
+            v.space()
+            if s.editable { action_button(mut v, "advanced", "Advanced EQ", 116.0, .OpenEQ) }
+        }
+        if available(.Preset(0), s) {
+            let w = (width - 24.0)/4.0
+            v.row("presets", ui.Box { gap: 8.0 }) { mut v =>
+                tile(mut v, if width < 330.0 { "Flat" } else { "Balanced" }, s.eq == "balanced", .Preset(0), w)
+                tile(mut v, "Bass", s.eq == "bass", .Preset(3), w)
+                tile(mut v, "Treble", s.eq == "treble", .Preset(2), w)
+                tile(mut v, "Voice", s.eq == "voice", .Preset(1), w)
+            }
+        } else if s.eq == "advanced" {
+            v.row("active-eq", ui.Box { align: .Center, h: .Fixed(70.0) }) { mut v =>
+                if !narrow { label(mut v, "Advanced EQ active", 14.0, TEXT, ui.FACE_MEDIUM) }
+                v.space()
+                action_button(mut v, "bypass", "Return to presets", 156.0, .Click(.Bypass))
+            }
+        } else { label(mut v, if s.eq == "unknown" { "Presets unavailable" } else { "Custom tuning active in Nothing X." }, 13.0, SUB, ui.FACE_REGULAR) }
+    }
+    v.col("spatial", ui.Box { gap: 10.0 }) { mut v =>
+        label(mut v, "Spatial audio", 18.0, TEXT, ui.FACE_SEMIBOLD)
+        if available(.Spatial(0), s) {
+            v.row("spatial-mode", strip) { mut v =>
+                segment(mut v, s, "Off", .Spatial(0))
+                segment(mut v, s, "Fixed", .Spatial(1))
+                segment(mut v, s, if narrow { "Tracking" } else { "Head tracking" }, .Spatial(2))
+            }
+        } else { label(mut v, "Unavailable", 13.0, SUB, ui.FACE_REGULAR) }
+    }
+    rule(mut v, "rule", LINE)
+    v.col("options", ui.Box { gap: 10.0 }) { mut v =>
+        toggle(mut v, s, "Wear detection", "Pause when removed, resume when worn.", .Wear(1), .Wear(0), narrow)
+        toggle(mut v, s, "Low latency", "Reduce audio delay for games and video.", .Latency(1), .Latency(0), narrow)
+        toggle(mut v, s, "Dual connection", "Connect to two devices at once.", .Dual(1), .Dual(0), narrow)
+    }
+}
+
+fn draw(d: Desktop, mut v: ui.View<Msg>) {
+    let wide = v.width() >= 804.0
+    let margin = if wide { 22.0 } else { 14.0 }
+    let inner = v.width() - 2.0 * margin
+    let width = if inner > 1050.0 { 1050.0 } else if inner < 260.0 { 260.0 } else { inner }
+    let panel = if wide { width - 306.0 } else { width }
+    let editing = d.editor.len() == 8
+    v.scroll(if editing { "studio" } else { "page" }, ui.Box { h: .Fill }) { mut v =>
+        v.col("center", ui.Box { align: .Center, pad: ui.Insets.xy(0.0, 16.0) }) { mut v =>
+            v.col("content", ui.Box { w: .Fixed(width), gap: 18.0 }) { mut v =>
+                if !d.status.connected { offline(mut v, d, width) }
+                else {
+                    if !wide && !editing { device_strip(mut v, d, width) }
+                    v.row("console", ui.Box { gap: 28.0 }) { mut v =>
+                        if wide { device_panel(mut v, d) }
+                        v.col("settings", ui.Box { w: .Fixed(panel), gap: 19.0 }) { mut v =>
+                            if editing { draw_editor(mut v, d, panel) }
+                            else if d.status.error != "" { label(mut v, d.status.error, 14.0, TEXT, ui.FACE_REGULAR) }
+                            else { controls(mut v, d, panel) }
+                        }
+                    }
+                }
+                player(mut v, d, width)
+            }
+        }
+    }
+}

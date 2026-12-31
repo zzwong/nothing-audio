@@ -1,0 +1,109 @@
+"""Drive only the test app on the private X server with the simulated BlueZ bus."""
+import ctypes as c
+import os
+import subprocess
+import time
+
+assert os.environ['DBUS_SYSTEM_BUS_ADDRESS'] == os.environ['DBUS_SESSION_BUS_ADDRESS']
+assert os.environ.get('NOTHING_TEST_DISPLAY') == os.environ['DISPLAY']
+x = c.CDLL('libX11.so.6')
+test = c.CDLL('libXtst.so.6')
+x.XOpenDisplay.restype = c.c_void_p
+display = c.c_void_p(x.XOpenDisplay(None))
+assert display
+
+
+def click(px, py):
+    test.XTestFakeMotionEvent(display, 0, px, py, 0)
+    for pressed in (1, 0):
+        test.XTestFakeButtonEvent(display, 1, pressed, 0)
+        x.XSync(display, False)
+        time.sleep(.06)
+    time.sleep(.55)
+
+
+def drag(px, py, dx, dy):
+    test.XTestFakeMotionEvent(display, 0, px, py, 0)
+    test.XTestFakeButtonEvent(display, 1, 1, 0)
+    x.XSync(display, False)
+    time.sleep(.06)
+    for step in range(1, 19):
+        test.XTestFakeMotionEvent(display, 0, px + round(dx * step / 18), py + round(dy * step / 18), 0)
+        x.XSync(display, False)
+        time.sleep(1 / 60)
+    test.XTestFakeButtonEvent(display, 1, 0, 0)
+    x.XSync(display, False)
+    time.sleep(.35)
+
+
+def key(name, ctrl=False):
+    def send(symbol, down):
+        code = x.XKeysymToKeycode(display, x.XStringToKeysym(symbol))
+        test.XTestFakeKeyEvent(display, code, down, 0)
+    if ctrl: send(b'Control_L', 1)
+    send(name, 1)
+    send(name, 0)
+    if ctrl: send(b'Control_L', 0)
+    x.XSync(display, False)
+    time.sleep(.28)
+
+
+def test_window():
+    root = x.XDefaultRootWindow(display)
+    child = c.c_ulong()
+    unused = c.c_int()
+    test.XTestFakeMotionEvent(display, 0, 200, 200, 0)
+    x.XSync(display, False)
+    x.XQueryPointer(display, root, c.byref(c.c_ulong()), c.byref(child),
+                    c.byref(unused), c.byref(unused), c.byref(unused), c.byref(unused), c.byref(unused))
+    assert child.value
+    x.XSetInputFocus(display, child, 1, 0)
+    x.XSync(display, False)
+    return child
+
+
+app = subprocess.Popen(['.build/nothing-audio', 'desktop'])
+try:
+    time.sleep(1.2)
+    assert app.poll() is None
+    window = test_window()
+    subprocess.run(['import', '-window', 'root', '.build/before.png'], check=True)
+    film = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
+                             '-i', os.environ['DISPLAY'], '-t', '16.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '.build/controls.mp4'])
+    time.sleep(.35)
+    click(363, 636)
+    click(363, 636)
+    click(407, 636)
+    click(319, 636)
+    click(670, 636)
+    drag(161, 393, 0, 22)
+    click(161, 495)
+    click(852, 150)
+    click(550, 266)
+    click(818, 368)
+    click(898, 450)
+    click(898, 502)
+    click(898, 554)
+    click(241, 542)
+    click(855, 203)
+    drag(431, 203, 13, -45)
+    drag(621, 203, -12, 45)
+    drag(812, 203, 0, -30)
+    click(900, 436)
+    key(b'z', ctrl=True)  # Undo the Q step, leaving three graph gestures.
+    click(900, 436)
+    subprocess.run(['import', '-window', 'root', '.build/eq-edited.png'], check=True)
+    click(829, 534)
+    assert film.wait(timeout=8) == 0
+    subprocess.run(['import', '-window', 'root', '.build/after.png'], check=True)
+    click(855, 203)
+    key(b'Escape')
+    for w, h in [(380, 480), (520, 730)]:
+        x.XResizeWindow(display, window, w, h)
+        x.XSync(display, False)
+        time.sleep(.45)
+        subprocess.run(['import', '-window', 'root', '-crop', f'{w}x{h}+0+0', '+repage', f'.build/narrow-{w}.png'], check=True)
+    assert app.poll() is None
+finally:
+    app.terminate()
+    app.wait(timeout=5)

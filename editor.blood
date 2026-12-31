@@ -1,0 +1,175 @@
+namespace nothing
+
+@derive(Copy)
+struct NodePreview { index: u64, band: Band }
+
+fn close_editor(mut d: Desktop) {
+    d.editor = []
+    d.history = []
+    d.node = .None
+    d.preview = .None
+}
+
+// Save one undo point per completed gesture, not per pointer sample.
+fn replace_curve(mut d: Desktop, move bands: Vec<Band>) {
+    if !valid_curve(bands) || d.editor == bands { return }
+    if d.history.len() >= 64 {
+        let keep: Vec<Vec<Band>> = []
+        for i in 1..64 { keep.push(d.history[i].clone()) }
+        d.history = move keep
+    }
+    d.history.push(d.editor.clone())
+    d.editor = move bands
+}
+
+fn undo_curve(mut d: Desktop) {
+    let n = d.history.len()
+    if n == 0 || d.pending is .Some(.Apply) { return }
+    d.node = .None
+    d.preview = .None
+    d.editor = d.history[n-1].clone()
+    d.history.truncate(n-1)
+}
+
+fn move_node(mut d: Desktop, i: u64, band: Band, done: bool) {
+    if i >= d.editor.len() || d.pending is .Some(.Apply) { return }
+    d.selected_band = i
+    if done {
+        let next = d.editor.clone()
+        next[i] = band
+        replace_curve(mut d, move next)
+        d.node = .None
+    } else { d.node = .Some(NodePreview { index: i, band }) }
+}
+
+fn min_hz(b: Vec<Band>, i: u64) -> i32 { if i == 0 { 20 } else { b[i-1].hz + 1 } }
+fn max_hz(b: Vec<Band>, i: u64) -> i32 { if i == 7 { 20000 } else { b[i+1].hz - 1 } }
+
+fn update_value(mut bands: Vec<Band>, rail: Rail, value: i32) {
+    match rail {
+        .Gain(i) => if i < bands.len() { bands[i].half_db = clamp(value, -12, 12) }
+        .Frequency(i) => if i < bands.len() { bands[i].hz = clamp(value, min_hz(bands, i), max_hz(bands, i)) }
+        .Quality(i) => if i < bands.len() { bands[i].q10 = clamp(value, 1, 100) }
+        _ => {}
+    }
+}
+
+fn edit_band(mut d: Desktop, rail: Rail, value: i32) {
+    if d.editor.len() != 8 || d.pending is .Some(.Apply) { return }
+    let bands = d.editor.clone()
+    update_value(mut bands, rail, value)
+    replace_curve(mut d, move bands)
+}
+
+fn gain_label(half: i32) -> str {
+    let sign = if half < 0 { "-" } else if half > 0 { "+" } else { "" }
+    let n = if half < 0 { -half } else { half }
+    let decimal = if n % 2 == 0 { "0" } else { "5" }
+    "$sign${n/2}.$decimal"
+}
+
+fn band_name(hz: i32) -> str {
+    if hz < 1000 { return "$hz" }
+    if hz % 1000 == 0 { return "${hz/1000}k" }
+    if hz % 100 == 0 { return "${hz/1000}.${(hz/100)%10}k" }
+    "$hz"
+}
+
+fn stepper(mut v: ui.View<Msg>, rail: Rail, title: str, number: str, value: i32, low: i32, high: i32, width: f32) {
+    let style = v.style(ui.Style { radius: 10.0, bg: .Some(ink(0x222226)) })
+    let sign = v.style(ui.Style { radius: 7.0, ..button_style(false, 30.0) })
+    let center = v.style(ui.Style { font: ui.Font.aligned(if width < 144.0 { 13.0 } else { 16.0 }, ui.FACE_MONO, .Center),
+        color: .Some(ink(TEXT)), hover_bg: .Some(ink(0x353539)), pad: ui.Insets.xy(1.0, 6.0), ..touch_style() })
+    let more = Msg.Set(rail, clamp(value+1, low, high))
+    let less = Msg.Set(rail, clamp(value-1, low, high))
+    v.col(title, ui.Box { w: .Fixed(width), gap: 7.0, align: .Center }) { mut v =>
+        label(mut v, title, 12.5, SUB, ui.FACE_MEDIUM)
+        v.row("adjust", ui.Box { style, pad: ui.Insets.all(4.0), align: .Center }) { mut v =>
+            v.button_box("less", "−", .Fixed(27.0), .Fixed(30.0), sign, less)
+            v.describe(0, "Decrease $title")
+            v.button_box("value", number, .Fill, .Fixed(30.0), center, more)
+            v.describe(0, "$title $number")
+            v.on_drag { ev =>
+                let scale = if rail is .Frequency(_) { value.to_f32()/200.0 + 0.5 } else if rail is .Gain(_) { 0.16 } else { 0.35 }
+                let n = clamp(value - std.f32.round(ev.dy * scale).to_i32(), low, high)
+                match ev.kind {
+                    .Cancel => .Some(.Cancel)
+                    .End => .Some(.Set(rail, n))
+                    _ => .Some(.Preview(rail, n))
+                }
+            }
+            v.on_key(.Left, ui.Mods {}, less)
+            v.on_key(.Right, ui.Mods {}, more)
+            v.on_key(.Down, ui.Mods {}, less)
+            v.on_key(.Up, ui.Mods {}, more)
+            v.button_box("more", "+", .Fixed(27.0), .Fixed(30.0), sign, more)
+            v.describe(0, "Increase $title")
+        }
+    }
+}
+
+fn band_keys(mut v: ui.View<Msg>, bands: Vec<Band>, index: u64, width: f32) {
+    let rows: u64 = if width < 454.0 { 2 } else { 1 }
+    for row in 0..rows {
+        v.row_ix(row, ui.Box { gap: 5.0 }) { mut v =>
+            for col in 0..(8/rows) {
+                let i = row*(8/rows)+col
+                let active = index == i
+                let style = v.style(ui.Style { radius: 8.0, bg: .Some(ink(if active { 0x462a26 } else { 0x242427 })),
+                    border: .Some(if active { ink(ACCENT) } else { ui.Color.clear() }),
+                    hover_bg: .Some(ink(if active { 0x55332f } else { 0x36363a })), ..button_style(false, 32.0) })
+                v.button_box("band$i", band_name(bands[i].hz), .Fill, .Fixed(32.0), style, .Select(i))
+                v.describe(if active { ui.SELECTED } else { 0u8 }, "Band ${i+1}, ${bands[i].hz} Hz")
+            }
+        }
+    }
+}
+
+fn draw_editor(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let i = d.selected_band
+    let b = d.editor.clone()
+    if d.preview is .Some(p) { update_value(mut b, p.rail, p.value) }
+    if d.node is .Some(node) { b[node.index] = node.band }
+    let narrow = width < 454.0
+    let busy = d.pending is .Some(.Apply)
+    if !busy {
+        v.key(.Escape, ui.Mods {}, .Back)
+        v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
+    }
+    v.col("editor", ui.Box { gap: 13.0 }) { mut v =>
+        v.row("tools", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            label(mut v, if narrow { "EQ" } else { "Advanced EQ" }, 21.0, TEXT, ui.FACE_SEMIBOLD)
+            v.space()
+            if d.history.len() > 0 { action_button(mut v, "undo", "Undo", 70.0, .Undo) }
+            action_button(mut v, "flat", "Reset flat", 90.0, .Flat)
+        }
+        label(mut v, if narrow { "Drag points to shape the sound." } else { "Drag a point left or right for frequency, up or down for gain." }, 13.0, SUB, ui.FACE_REGULAR)
+        graph(mut v, d, b, width)
+        band_keys(mut v, b, i, width)
+        let q = b[i].q10
+        let original = d.editor[i]
+        let col = if narrow { width } else { (width - 20.0)/3.0 }
+        if narrow {
+            stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, min_hz(b,i), max_hz(b,i), col)
+            stepper(mut v, .Gain(i), "Gain", "${gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
+            stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
+        } else {
+            v.row("parameters", ui.Box { gap: 10.0 }) { mut v =>
+                stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, min_hz(b,i), max_hz(b,i), col)
+                stepper(mut v, .Gain(i), "Gain", "${gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
+                stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
+            }
+        }
+        rule(mut v, "separator", LINE)
+        label(mut v, if narrow { "Apply replaces the saved EQ." } else { "Preview only. Apply replaces the curve saved on your headphones." }, 12.5, SUB, ui.FACE_REGULAR)
+        v.row("apply", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+            if busy { label(mut v, "Checking the saved curve…", 14.0, TEXT, ui.FACE_MEDIUM) }
+            else {
+                v.space()
+                action_button(mut v, "cancel", "Cancel", 80.0, .Back)
+                let accent = v.style(ui.Style { radius: 9.0, bg: .Some(ink(ACCENT)), hover_bg: .Some(ink(0xff897b)), ..button_style(true, 38.0) })
+                v.button_box("save", if narrow { "Apply" } else { "Apply to headphones" }, .Fixed(if narrow { 102.0 } else { 180.0 }), .Fixed(38.0), accent, .Click(.Apply))
+            }
+        }
+    }
+}

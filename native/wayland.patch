@@ -1,0 +1,36 @@
+--- a/wayland_linux.c
++++ b/wayland_linux.c
+@@ -569,6 +569,9 @@
++#include "window.h"
+ // A press and a release carry the point they happened at, so the host can tell a click from a drag.
+ static void ptr_button(void *d, struct wl_pointer *p, uint32_t ser, uint32_t t, uint32_t button, uint32_t state) {
+     (void)p; (void)t;
+     LinuxShell *s = d;
+     if (state == WL_POINTER_BUTTON_STATE_PRESSED) wl_clip_set_serial(s, ser);
++    if (state == WL_POINTER_BUTTON_STATE_PRESSED && nb_decoration_press(s, ser, t, button)) return;
++    if (button == 0x110u && state == WL_POINTER_BUTTON_STATE_RELEASED && !s->ptr_down) return;
+     if (button == 0x110u) {
+@@ -722,4 +725,6 @@
+     s->pending_full = false;
++    nb_maximized = false;
+     const uint32_t *st;
+     wl_array_for_each(st, states) {
++        if (*st == XDG_TOPLEVEL_STATE_MAXIMIZED) nb_maximized = true;
+         if (*st == XDG_TOPLEVEL_STATE_FULLSCREEN) s->pending_full = true;
+@@ -840,2 +845,5 @@
+-static void deco_configure(void *d, struct zxdg_toplevel_decoration_v1 *deco, uint32_t mode) { (void)d; (void)deco; (void)mode; }
++static void deco_configure(void *d, struct zxdg_toplevel_decoration_v1 *deco, uint32_t mode) {
++    (void)deco;
++    if (d == nb_window) nb_server_frame = mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
++}
+ static const struct zxdg_toplevel_decoration_v1_listener deco_l = { .configure = deco_configure };
+@@ -980,2 +988,3 @@
+ static void destroy_toplevel(LinuxShell *s) {
++    if (s == nb_window) nb_window = NULL;
+     if (s->deco) { zxdg_toplevel_decoration_v1_destroy(s->deco); s->deco = NULL; }
+@@ -999,2 +1008,5 @@
+     xdg_toplevel_set_app_id(s->xdg_top, app_id);
++    nb_window = s;
++    nb_server_frame = nb_maximized = false;
++    nb_last_press = 0;
+     toplevel_min_size(s);

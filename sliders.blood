@@ -1,0 +1,69 @@
+namespace nothing
+
+@derive(Copy, Eq)
+enum Rail { Seek(u32), Volume(u32), Gain(u64), Frequency(u64), Quality(u64) }
+@derive(Copy)
+struct Preview { rail: Rail, value: i32 }
+
+fn clamp(n: i32, low: i32, high: i32) -> i32 {
+    if n < low { low } else if n > high { high } else { n }
+}
+
+fn shown(d: Desktop, rail: Rail, actual: i32) -> i32 {
+    if d.preview is .Some(p) && p.rail == rail { return p.value }
+    actual
+}
+
+// Preview pointer motion locally. A single command on release keeps both the
+// audio server and the MPRIS player out of the pointer-event loop.
+fn slider(mut v: ui.View<Msg>, rail: Rail, label: str, width: f32, value: i32, low: i32, high: i32, step: i32, enabled: bool) {
+    if width < 18.0 || high <= low { return }
+    let ratio = (clamp(value, low, high) - low).to_f32() / (high - low).to_f32()
+    let x = 6.0 + ratio * (width - 12.0)
+    let clear = v.style(touch_style())
+    v.stack(label, ui.Box { w: .Fixed(width), h: .Fixed(24.0) }) { mut v =>
+        if enabled {
+            let more = Msg.Set(rail, clamp(value + step, low, high))
+            let less = Msg.Set(rail, clamp(value - step, low, high))
+            v.button_box("input", label, .Fill, .Fill, clear, more)
+            v.describe(0, "$value")
+            v.on_drag { ev =>
+                let t = ui.clamp01((ev.x - ev.rect.x - 6.0) / (ev.rect.w - 12.0))
+                let n = low + std.f32.round(t * (high - low).to_f32()).to_i32()
+                match ev.kind {
+                    .Cancel => .Some(.Cancel)
+                    .End => .Some(.Set(rail, n))
+                    _ => .Some(.Preview(rail, n))
+                }
+            }
+            v.on_key(.Left, ui.Mods {}, less)
+            v.on_key(.Right, ui.Mods {}, more)
+            v.on_key(.Down, ui.Mods {}, less)
+            v.on_key(.Up, ui.Mods {}, more)
+        }
+        v.canvas("track", ui.Size { w: width, h: 24.0 }) { mut c, _time =>
+            line(mut c, 6.0, 12.0, width - 6.0, 12.0, 4.0, 0x3b3b3e)
+            if x > 6.0 { line(mut c, 6.0, 12.0, x, 12.0, 4.0, if enabled { 0xff6759 } else { 0xa5a4a6 }) }
+            if enabled { line(mut c, x, 12.0, x+0.1, 12.0, 11.0, 0xf4f3ee) }
+        }
+        v.decorative()
+    }
+}
+
+fn apply_slider(mut d: Desktop, rail: Rail, value: i32) needs { Media } {
+    d.preview = .None
+    match rail {
+        .Volume(rev) => if rev == d.track.output && d.track.volume >= 0 {
+            d.track.volume = clamp(value, 0, 100)
+            d.track.level_wait = 2
+            Media.change(rev, d.track.volume)
+        }
+        .Seek(stamp) => if stamp == d.track.stamp && d.track.length > 0 {
+            let position = value.to_i64() * 1000000
+            d.track.position = if position >= d.track.length { d.track.length - 1 } else { position }
+            d.track.seek_wait = 2
+            Media.seek(stamp, d.track.position)
+        }
+        _ => edit_band(mut d, rail, value)
+    }
+}

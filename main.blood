@@ -1,0 +1,49 @@
+namespace nothing
+
+const USAGE: str = "nothing-audio [desktop | status | battery | wear on|off | anc high|mid|low|adaptive|off|transparency | eq balanced|bass|treble|voice | spatial off|fixed|tracking | latency on|off | dual on|off] [--json]"
+
+fn parse(args: Vec<str>, n: u64) -> Option<Action> {
+    if n == 1 && args[0] == "status" { return .Some(.Read) }
+    if n == 2 && args[0] == "apply-curve" && args[1].len() < 1536 { return .Some(.Apply) }
+    if n == 1 && args[0] == "bypass-curve" { return .Some(.Bypass) }
+    if n == 1 && args[0] == "battery" { return .Some(.Battery) }
+    if n != 2 { return .None }
+    for action in [Action.Wear(0), .Wear(1), .Anc(1), .Anc(2), .Anc(3), .Anc(4), .Anc(5), .Anc(7),
+                   .Preset(0), .Preset(1), .Preset(2), .Preset(3), .Spatial(0), .Spatial(1), .Spatial(2),
+                   .Latency(0), .Latency(1), .Dual(0), .Dual(1)] {
+        if command(action) == args[0] && argument(action) == args[1] { return .Some(action) }
+    }
+    .None
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, Radio, Worker, Frame, Media, ui.WindowHost } {
+        let args = std.os.args()
+        if args.len() == 0 || (args.len() == 1 && args[0] == "desktop") { return desktop() }
+        if args.len() == 1 && args[0] == "--help" {
+            std.sys.Stdio.write_out("$USAGE\n")?
+            return 0
+        }
+        let n = args.len()
+        let json = n > 0 && args[n - 1] == "--json"
+        if json { n -= 1 }
+        let .Some(action) = parse(args, n) else {
+            std.sys.Stdio.eprintln(USAGE)
+            return 2
+        }
+        let s = transaction(action, if action == .Apply { args[1].clone() } else { "" })
+        if json {
+            std.sys.Stdio.write_out("${std.json.encode(s)}\n")?
+        } else {
+            if s.connected {
+                let pct = if s.battery < 0 { "unknown" } else { "${s.battery}%" }
+                std.sys.Stdio.write_out("Nothing Headphone (1) Pro  ·  $pct\n")?
+                if action != .Battery {
+                    std.sys.Stdio.write_out("Noise control: ${s.anc}\nEQ: ${s.eq}\nSpatial audio: ${s.spatial}\nWear detection: ${s.wear}\nLow latency: ${s.latency}\nDual connection: ${s.dual}\nFirmware: ${s.firmware}\n")?
+                }
+            }
+            if s.error != "" { std.sys.Stdio.eprintln(s.error) }
+        }
+        if s.error == "" { 0 } else { 1 }
+    }
+}

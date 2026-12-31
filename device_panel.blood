@@ -1,0 +1,169 @@
+namespace nothing
+
+fn dial_point(x: f32, r: f32, angle: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt.new(x + r*std.f32.cos(angle), x + r*std.f32.sin(angle))
+}
+
+fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
+    let mid = size * 0.5
+    let center = ui.canvas.Pt.new(mid, mid)
+    let begin: f32 = 2.3561945
+    let span: f32 = 4.712389
+    let angle = begin + span * clamp(level, 0, 100).to_f32()/100.0
+    let red: u32 = if muted { 0x777777 } else { 0xe33c2b }
+    for i in 0..51 {
+        let a = begin + i.to_f32() * span/50.0
+        let long = i%5 == 0
+        c.line(dial_point(mid, mid * (if long { 0.86 } else { 0.91 }), a), dial_point(mid, mid-2.0, a),
+            stroke(if a <= angle { red } else { 0xaaa9a3 }, if long { 2.2 } else { 1.25 }))
+    }
+    let radius = mid*0.72
+    c.arc(center, mid*0.79, begin, begin+span, stroke(0xc6c5bd, 2.5))
+    if level > 0 { c.arc(center, mid*0.79, begin, angle, stroke(red, 2.5)) }
+    line(mut c, mid, mid+3.0, mid+0.1, mid+3.0, radius*2.0+1.0, 0xbdbdb8)
+    line(mut c, mid, mid, mid+0.1, mid, radius*2.0, 0x101013)
+    for i in 0..92 {
+        let a = i.to_f32()*6.283185/92.0
+        c.line(dial_point(mid, radius-4.0, a), dial_point(mid, radius-1.0, a), stroke(0x49494d, 1.0))
+    }
+    line(mut c, mid, mid-1.0, mid+0.1, mid-1.0, radius*2.0-9.0, 0x29292d)
+    c.arc(ui.canvas.Pt.new(mid, mid-1.0), radius-5.0, 3.3, 5.85, stroke(0x56565a, 1.0))
+    c.line(dial_point(mid, radius*0.59, angle), dial_point(mid, radius-7.0, angle), stroke(if muted { 0xbcbcbf } else { 0xff6759 }, 3.0))
+}
+
+fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
+    let current = clamp(d.track.volume, 0, 100)
+    let rail = Rail.Volume(d.track.output)
+    let level = shown(d, rail, current)
+    let muted = d.track.muted == 1
+    let clear = v.style(ui.Style { radius: size*0.5, ..touch_style() })
+    let number = v.style(ui.Style { font: ui.Font.aligned(if size > 100.0 { 20.0 } else { 12.0 }, ui.FACE_SEMIBOLD, .Center), color: .Some(ink(if muted { 0xb5b5ba } else { TEXT })) })
+    v.stack("volume-knob", ui.Box { w: .Fixed(size), h: .Fixed(size) }) { mut v =>
+        v.button_box("knob", "Headphone volume", .Fill, .Fill, clear, .Set(rail, clamp(current+1, 0, 100)))
+        v.describe(0, "$level percent")
+        v.on_drag { ev =>
+            // Relative vertical travel avoids jumps when grabbing the knob near its ends.
+            let next = clamp(current - std.f32.round(ev.dy / 1.6).to_i32(), 0, 100)
+            match ev.kind {
+                .Cancel => .Some(.Cancel)
+                .End => if next != current { .Some(.Set(rail, next)) } else { .Some(.Cancel) }
+                _ => .Some(.Preview(rail, next))
+            }
+        }
+        v.on_key(.Left, ui.Mods {}, .Set(rail, clamp(current-1, 0, 100)))
+        v.on_key(.Down, ui.Mods {}, .Set(rail, clamp(current-1, 0, 100)))
+        v.on_key(.Right, ui.Mods {}, .Set(rail, clamp(current+1, 0, 100)))
+        v.on_key(.Up, ui.Mods {}, .Set(rail, clamp(current+1, 0, 100)))
+        v.canvas("dial", ui.Size { w: size, h: size }) { mut c, _t => dial_face(mut c, size, level, muted) }
+        v.decorative()
+        v.col("percent", ui.Box { h: .Fill, justify: .Center }) { mut v =>
+            v.text_box("level", "$level%", .Fill, .Fixed(if size > 100.0 { 26.0 } else { 16.0 }), number)
+        }
+        v.decorative()
+    }
+}
+
+fn paper_button(mut v: ui.View<Msg>, key: str, name: str, width: f32, msg: Msg, pressed: bool) {
+    let style = v.style(ui.Style { bg: .Some(ink(if pressed { 0x222226 } else { 0xd4d3cc })),
+        hover_bg: .Some(ink(if pressed { 0x39393c } else { 0xc7c6c0 })),
+        color: .Some(ink(if pressed { TEXT } else { 0x202024 })), ..button_style(false, 30.0) })
+    v.button_box(key, name, .Fixed(width), .Fixed(30.0), style, msg)
+}
+
+fn mute_button(mut v: ui.View<Msg>, t: Track) {
+    let muted = t.muted == 1
+    paper_button(mut v, "mute", if muted { "Unmute" } else { "Mute" }, 76.0, .Mute(t.output, !muted), muted)
+}
+
+fn connection(mut v: ui.View<Msg>, d: Desktop) {
+    let busy = d.pending is .Some(op) && op != .Battery
+    let text = if busy { "SYNCING" } else if d.status.connected { "CONNECTED" } else { "OFFLINE" }
+    let dot = v.style(ui.Style { bg: .Some(ink(if d.status.connected { 0xe53c2e } else { 0x979797 })), radius: 5.0 })
+    v.row("state", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
+        v.rect("led", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: dot })
+        label(mut v, text, 12.0, 0x37373a, ui.FACE_MONO)
+        v.space()
+        if d.status.connected { label(mut v, d.track.codec, 12.0, 0x454548, ui.FACE_MONO) }
+    }
+}
+
+fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let narrow = width < 600.0
+    let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
+    let button = v.style(ui.Style { bg: .Some(ink(0x19191b)), hover_bg: .Some(ink(0x353538)), ..button_style(false, 38.0) })
+    let reading = d.pending is .Some(.Read)
+    v.col("offline", ui.Box { h: .Fixed(if narrow { 348.0 } else { 562.0 }), style: paper, align: .Center, justify: .Center, gap: 16.0 }) { mut v =>
+        v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
+        label(mut v, "Headphone (1) Pro", 26.0, 0x19191b, ui.FACE_SEMIBOLD)
+        let message = if reading { "Checking connection…" }
+            else if d.status.error == DISCONNECTED && narrow { "Connect in Bluetooth settings." }
+            else if d.status.error == DISCONNECTED { "Not connected. Turn on your headphones or connect in Bluetooth settings." }
+            else { d.status.error.clone() }
+        label(mut v, message, 13.0, 0x48484a, ui.FACE_REGULAR)
+        v.row("connect", ui.Box { align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
+            if d.has_settings { v.button_box("settings", "Bluetooth settings", .Fixed(152.0), .Fixed(38.0), button, .Settings) }
+            paper_button(mut v, "check", "Check again", 102.0, .Click(.Read), false)
+        }
+    }
+}
+
+fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
+    let s = d.status
+    let t = d.track
+    let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
+    let lit = v.style(ui.Style { bg: .Some(ink(0x27272a)), radius: 1.5 })
+    let dim = v.style(ui.Style { bg: .Some(ink(0xc5c4be)), radius: 1.5 })
+    v.col("equipment", ui.Box { w: .Fixed(278.0), h: .Fixed(562.0), style: paper, pad: ui.Insets.all(20.0), align: .Center, justify: .SpaceBetween }) { mut v =>
+        connection(mut v, d)
+        label(mut v, "Headphone (1) Pro", 24.0, 0x1a1a1d, ui.FACE_SEMIBOLD)
+        v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
+        v.row("battery", ui.Box { gap: 3.0, align: .Center }) { mut v =>
+            if s.battery >= 0 {
+                label(mut v, "Battery", 13.0, 0x46464a, ui.FACE_MEDIUM)
+                v.space()
+                for i in 0..20 {
+                    v.rect("cell$i", ui.Box { w: .Fixed(3.5), h: .Fixed(12.0), style: if s.battery > i.to_i32()*5 { lit } else { dim } })
+                }
+                v.space()
+                label(mut v, "${s.battery}%", 13.0, 0x212123, ui.FACE_MONO)
+            } else { label(mut v, "Battery unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
+        }
+        rule(mut v, "line", 0xc8c7c1)
+        if t.volume >= 0 && s.connected {
+            let over = v.hover_within(v.scope_id().child("dial-controls").child("volume-knob"))
+            label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "VOLUME  /  DRAG UP OR DOWN" } else { "VOLUME" }, 12.0, 0x464649, ui.FACE_MONO)
+            v.row("dial-controls", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                paper_button(mut v, "down", "−", 32.0, .Set(.Volume(t.output), t.volume-2), false)
+                volume_dial(mut v, d, 158.0)
+                paper_button(mut v, "up", "+", 32.0, .Set(.Volume(t.output), t.volume+2), false)
+            }
+            mute_button(mut v, t)
+        } else { label(mut v, "Headphone output unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
+        rule(mut v, "bottom", 0xc8c7c1)
+        v.row("device-footer", ui.Box { align: .Center }) { mut v =>
+            if s.firmware != "" { label(mut v, "Firmware ${s.firmware}", 12.0, 0x525255, ui.FACE_REGULAR) }
+            v.space()
+            if d.editor.len() == 0 { paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false) }
+        }
+    }
+}
+
+fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 16.0 })
+    v.row("equipment", ui.Box { style: paper, pad: ui.Insets.all(14.0), gap: 12.0, align: .Center }) { mut v =>
+        if width >= 560.0 { v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones) }
+        v.col("info", ui.Box { gap: 9.0 }) { mut v =>
+            connection(mut v, d)
+            label(mut v, "Headphone (1) Pro", if width < 400.0 { 16.0 } else { 21.0 }, 0x171719, ui.FACE_SEMIBOLD)
+            if d.status.battery >= 0 { label(mut v, "Battery ${d.status.battery}%", 13.0, 0x424247, ui.FACE_MEDIUM) }
+            paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false)
+        }
+        if d.track.volume >= 0 && d.status.connected {
+            v.col("output", ui.Box { w: .Fixed(90.0), align: .Center }) { mut v =>
+                label(mut v, "Volume", 12.0, 0x363639, ui.FACE_MEDIUM)
+                volume_dial(mut v, d, 86.0)
+                mute_button(mut v, d.track)
+            }
+        }
+    }
+}

@@ -1,0 +1,77 @@
+namespace nothing
+
+fn version_text(data: [u8]) -> str {
+    if data.len() > 32 { return "" }
+    for b in data {
+        if b != 46 && (b < 48 || b > 57) { return "" }
+    }
+    std.text.from_utf8_lossy(data)
+}
+
+fn single(code: u16, seq: u8) -> u8 needs { Radio } {
+    let .Some(data) = request(code, seq, b"") else { return 255 }
+    if data.len() == 1 { data[0] } else { 255 }
+}
+
+fn preset(v: u8) -> str {
+    match v { 0 => "balanced", 1 => "voice", 2 => "treble", 3 => "bass", _ => "unknown" }
+}
+
+fn spatial_name(v: u8) -> str {
+    match v { 0 => "off", 1 => "fixed", 2 => "tracking", _ => "unknown" }
+}
+
+fn spatial_mode(data: [u8]) -> str {
+    if data.len() != 2 || data[1] > 1 { return "unknown" }
+    if data[0] == 0 { return "off" }
+    if data[0] == 1 { return spatial_name(data[1] + 1) }
+    "unknown"
+}
+
+fn switch_name(v: u8) -> str {
+    match v { 0 => "off", 1 => "on", _ => "unknown" }
+}
+
+fn read_audio(mut s: Status, seq: u8) needs { Radio } {
+    // An advanced curve overrides the stored preset. Never overwrite it.
+    let basic = single(0xc01f, seq)
+    s.eq = match single(0xc04c, seq + 1) {
+        0 => if basic == 5 { "custom" } else { preset(basic) }
+        1 => "advanced"
+        _ => "unknown"
+    }
+    s.spatial = match request(0xc04f, seq + 2, b"") {
+        .Some(data) => spatial_mode(data)
+        .None => "unknown"
+    }
+    s.latency = match single(0xc041, seq + 3) { 1 => "on", 2 => "off", _ => "unknown" }
+    s.dual = switch_name(single(0xc027, seq + 4))
+}
+
+fn command(a: Action) -> str {
+    match a {
+        .Read => "status", .Battery => "battery", .Apply => "apply-curve", .Bypass => "bypass-curve", .Wear(_) => "wear", .Anc(_) => "anc",
+        .Preset(_) => "eq", .Spatial(_) => "spatial", .Latency(_) => "latency", .Dual(_) => "dual"
+    }
+}
+
+fn argument(a: Action) -> str {
+    match a {
+        .Wear(v) => switch_name(v), .Anc(v) => mode(v), .Preset(v) => preset(v),
+        .Spatial(v) => spatial_name(v), .Latency(v) => switch_name(v), .Dual(v) => switch_name(v), _ => ""
+    }
+}
+
+fn current(a: Action, s: Status) -> str {
+    match a {
+        .Wear(_) => s.wear.clone(), .Anc(_) => s.anc.clone(), .Preset(_) => s.eq.clone(),
+        .Spatial(_) => s.spatial.clone(), .Latency(_) => s.latency.clone(), .Dual(_) => s.dual.clone(), _ => "unknown"
+    }
+}
+
+fn available(a: Action, s: Status) -> bool {
+    let value = current(a, s)
+    value != "unknown" && value != "advanced" && value != "custom" && argument(a) != "unknown"
+}
+
+fn selected(a: Action, s: Status) -> bool { current(a, s) == argument(a) }

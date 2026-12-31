@@ -1,0 +1,188 @@
+namespace nothing
+
+extern service Media {
+    fn start() = "nb_media_start";
+    fn snapshot(mut title: [u8], mut artist: [u8], mut position: i64, mut length: i64) -> u32 = "nb_media_snapshot";
+    fn output(mut volume: i32, mut muted: i32, mut codec: [u8]) -> u32 = "nb_output_snapshot";
+    fn change(revision: u32, value: i32) = "nb_output_change";
+    fn seek(stamp: u32, position: i64) = "nb_seek";
+    fn revision() -> u32 = "nb_cover_revision";
+    fn cover(revision: u32, mut pixels: [u8]) -> i32 = "nb_cover_copy";
+    fn command(stamp: u32, op: u32) = "nb_media_command";
+}
+
+struct Track {
+    stamp: u32 = 0
+    title: str = ""
+    artist: str = ""
+    position: i64 = 0
+    length: i64 = 0
+    output: u32 = 0
+    level_wait: u8 = 0
+    seek_wait: u8 = 0
+    volume: i32 = -1
+    muted: i32 = 0
+    codec: str = ""
+    revision: u32 = 0
+    image: ui.ImageId = ui.ImageId.none()
+}
+
+fn media_text(data: [u8]) -> str {
+    let end = std.bytes.find_byte(data, 0, data.len(), 0)
+    std.text.from_utf8_lossy(data[..end])
+}
+
+fn refresh_track(mut track: Track) needs { Media } {
+    let title = std.bytes.Bytes.zeroed(512)
+    let artist = std.bytes.Bytes.zeroed(512)
+    let position: i64 = 0
+    let stamp = Media.snapshot(mut title.slice_mut(0, 512), mut artist.slice_mut(0, 512), mut position, mut track.length)
+    // Don't flash the previous position or level while the worker waits on
+    // D-Bus/PipeWire. Drop optimistic values on target change or timeout.
+    if track.seek_wait == 0 || stamp != track.stamp || (track.position-position).abs() < 1500000 {
+        track.position = position
+        track.seek_wait = 0
+    } else { track.seek_wait -= 1 }
+    if stamp != track.stamp {
+        track.stamp = stamp
+        track.title = media_text(title)
+        track.artist = media_text(artist)
+    }
+    let codec = std.bytes.Bytes.zeroed(40)
+    let volume: i32 = -1
+    let rev = Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40))
+    if rev != track.output || track.level_wait == 0 || volume == track.volume || volume < 0 {
+        track.volume = volume
+        track.level_wait = 0
+    } else { track.level_wait -= 1 }
+    track.output = rev
+    let raw = media_text(codec)
+    track.codec = match raw { "sbc_xq" => "SBC-XQ", "sbc" => "SBC", "aac" => "AAC", "ldac" => "LDAC", _ => move raw }
+}
+
+fn refresh_image(mut track: Track, host: u64) needs { Media, ui.WindowHost } {
+    let rev = Media.revision()
+    if rev == track.revision || host == 0 { return }
+    let buf = std.bytes.Bytes.zeroed(36864)
+    if Media.cover(rev, mut buf.slice_mut(0, 36864)) == 1 {
+        let id = ui.WindowHost.image(host, track.image.raw.to_u64(), buf, 96, 96)
+        track.image = ui.ImageId { raw: id.to_u32() }
+    } else if !track.image.is_none() {
+        let _ = ui.WindowHost.release_image(host, track.image.raw.to_u64())
+        track.image = ui.ImageId.none()
+    }
+    track.revision = rev
+}
+
+fn fit_line(mut v: ui.View<Msg>, text: str, font: ui.Font, width: f32) -> str {
+    if v.measure_text(text, font) <= width { return text.clone() }
+    let bytes = std.bytes.of_str(text)
+    let lo: u64 = 0
+    let hi = bytes.len()
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2
+        let end = mid
+        while end > 0 && end < bytes.len() && (bytes[end] & 0xc0) == 0x80 { end -= 1 }
+        if v.measure_bytes(bytes[..end], font) + 18.0 <= width { lo = mid } else { hi = mid - 1 }
+    }
+    while lo > 0 && lo < bytes.len() && (bytes[lo] & 0xc0) == 0x80 { lo -= 1 }
+    "${std.text.from_utf8_lossy(bytes[..lo])}…"
+}
+
+fn transport(mut v: ui.View<Msg>, track: Track, key: str, op: u32) {
+    let enabled = (track.stamp & op) != 0
+    let style = v.style(ui.Style {
+        color: .Some(ui.Color.clear()), opacity: if enabled { 1.0 } else { 0.42 },
+        ..button_style(op == 4 && enabled, 36.0)
+    })
+    let rgb: u32 = if !enabled { 0x606064 } else if op == 4 { 0x171719 } else { 0xe5e4df }
+    v.stack(key, ui.Box { w: .Fixed(36.0), h: .Fixed(36.0) }) { mut v =>
+        if enabled { v.button_box("action", key, .Fill, .Fill, style, .Playback(track.stamp, op)) }
+        else { v.rect("inactive", ui.Box { h: .Fill, style }) }
+        v.canvas("glyph", ui.Size { w: 36.0, h: 36.0 }) { mut c, _time =>
+            if op == 4 && (track.stamp & 1) != 0 {
+                line(mut c, 15.0, 12.5, 15.0, 23.5, 3.0, rgb)
+                line(mut c, 21.0, 12.5, 21.0, 23.5, 3.0, rgb)
+            } else {
+                let direction = if op == 2 { -1.0 } else { 1.0 }
+                let x = 18.0 - direction * (if op == 4 { 4.0 } else { 6.0 })
+                let tip = x + 11.0 * direction
+                c.tri_solid(ui.canvas.Pt.new(x, 11.0), ui.canvas.Pt.new(tip, 18.0), ui.canvas.Pt.new(x, 25.0), ink(rgb), 0)
+                if op != 4 { line(mut c, tip, 12.0, tip, 24.0, 2.0, rgb) }
+            }
+        }
+        v.decorative()
+    }
+}
+
+fn clock_text(seconds: i32) -> str {
+    let rest = seconds % 60
+    let pad = if rest < 10 { "0" } else { "" }
+    "${seconds / 60}:$pad$rest"
+}
+
+fn cover(mut v: ui.View<Msg>, track: Track) {
+    if !track.image.is_none() {
+        v.image("cover", ui.Size { w: 52.0, h: 52.0 }, track.image)
+        return
+    }
+    v.canvas("record", ui.Size { w: 52.0, h: 52.0 }) { mut c, _t =>
+        let center = ui.canvas.Pt.new(26.0, 26.0)
+        line(mut c, 26.0, 26.0, 26.1, 26.0, 51.0, 0x0f0f11)
+        for i in 0..5 {
+            let r = 12.0 + i.to_f32()*2.7
+            c.arc(center, r, 0.0, 6.28318, stroke(0x2c2c30, 1.0))
+            c.arc(center, r, 3.6, 4.28, stroke(0x55555b, 1.0))
+        }
+        line(mut c, 26.0, 26.0, 26.1, 26.0, 17.0, ACCENT)
+        line(mut c, 26.0, 26.0, 26.1, 26.0, 4.0, 0x171719)
+    }
+}
+
+fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    if d.track.length < 1000000 { return }
+    let time = v.style(text_style(12.0, 0xbbbbc1, ui.FACE_MONO))
+    let end = (d.track.length / 1000000).to_i32()
+    let rail = Rail.Seek(d.track.stamp)
+    let position = shown(d, rail, (d.track.position / 1000000).to_i32())
+    v.row("timeline", ui.Box { align: .Center, gap: 4.0 }) { mut v =>
+        v.text_box("elapsed", clock_text(position), .Fixed(40.0), .Fixed(16.0), time)
+        slider(mut v, rail, "Seek", width-88.0, position, 0, end, 5, (d.track.stamp & 16) != 0)
+        v.text_box("duration", clock_text(end), .Fixed(40.0), .Fixed(16.0), time)
+    }
+}
+
+fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let track = d.track
+    let playing = (track.stamp & 1) != 0
+    let narrow = width < 650.0
+    let name = text_style(15.0, TEXT, ui.FACE_SEMIBOLD)
+    let byline = text_style(13.0, SUB, ui.FACE_REGULAR)
+    let art = width >= 395.0
+    let max_text = if narrow { width - (if art { 245.0 } else { 180.0 }) } else { 183.0 }
+    let title = if track.title == "" { "Now playing" } else { fit_line(mut v, track.title, name.font, max_text) }
+    let artist = if track.title == "" { "Start playback in a media app" }
+        else if track.artist == "" { if playing { "Playing" } else { "Paused" } }
+        else { fit_line(mut v, track.artist, byline.font, max_text) }
+    let primary = v.style(name)
+    let secondary = v.style(byline)
+    let dock = v.style(ui.Style { bg: .Some(ink(0x202023)), radius: 15.0 })
+    v.col("player", ui.Box { style: dock, pad: ui.Insets.xy(16.0, 14.0), gap: 7.0 }) { mut v =>
+        v.row("media", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
+            if art { cover(mut v, track) }
+            v.col("metadata", ui.Box { w: if narrow { .Fill } else { .Fixed(183.0) }, gap: 3.0 }) { mut v =>
+                v.text_box("title", title, .Fill, .Fixed(20.0), primary)
+                v.text_box("artist", artist, .Fill, .Fixed(18.0), secondary)
+            }
+            if track.title != "" {
+                v.row("transport", ui.Box { w: .Fixed(124.0), gap: 8.0 }) { mut v =>
+                    transport(mut v, track, "Previous", 2)
+                    transport(mut v, track, if playing { "Pause" } else { "Play" }, 4)
+                    transport(mut v, track, "Next", 8)
+                }
+                if !narrow { timeline(mut v, d, width-433.0) }
+            }
+        }
+        if narrow { timeline(mut v, d, width-32.0) }
+    }
+}

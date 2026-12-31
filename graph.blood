@@ -1,0 +1,113 @@
+namespace nothing
+
+// 20 Hz–20 kHz spans exactly three decades. Keep the hit map and drawing
+// in the same coordinates, including padding for the outer handles.
+fn band_x(hz: i32, width: f32) -> f32 {
+    12.0 + (width-24.0) * (std.f64.ln(hz.to_f64()/20.0) / std.f64.ln(1000.0)).to_f32()
+}
+fn band_y(gain: i32) -> f32 { 108.0 - gain.to_f32()*7.5 }
+
+fn nearest(b: Vec<Band>, selected: u64, x: f32, y: f32, width: f32) -> Option<u64> {
+    let best = 22.0f32 * 22.0
+    let hit: Option<u64> = .None
+    for i in 0..b.len() {
+        let dx = band_x(b[i].hz, width)-x
+        let dy = band_y(b[i].half_db)-y
+        let r = dx*dx + dy*dy
+        if r < best || (i == selected && r == best) { best = r; hit = .Some(i) }
+    }
+    hit
+}
+
+fn drag_band(bands: Vec<Band>, i: u64, dx: f32, dy: f32, width: f32) -> Band {
+    let b = bands[i]
+    let t = ui.clamp01((band_x(b.hz, width) - 12.0 + dx) / (width-24.0))
+    let hz = if dx.abs() < 2.0 { b.hz } else { std.f64.round(20.0 * std.f64.pow(1000.0, t.to_f64())).to_i32() }
+    Band { hz: clamp(hz, min_hz(bands,i), max_hz(bands,i)),
+           half_db: clamp(b.half_db - std.f32.round(dy/7.5).to_i32(), -12, 12), q10: b.q10 }
+}
+
+fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<Band>, selected: u64, width: f32) {
+    for n in 0..5 {
+        let y = 18.0 + n.to_f32()*45.0
+        line(mut c, 12.0, y, width-12.0, y, 1.0, if n == 2 { 0x65656b } else { 0x323237 })
+    }
+    for hz in [20i32,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000] {
+        let x = band_x(hz, width)
+        let major = hz == 20 || hz == 200 || hz == 2000 || hz == 20000
+        line(mut c, x, 18.0, x, 198.0, 1.0, if major { 0x414146 } else { 0x28282c })
+    }
+    let sx = band_x(bands[selected].hz, width)
+    line(mut c, sx, 18.0, sx, 198.0, 1.0, 0x985045)
+    // Draw the combined filter response. Handles represent the individual
+    // filter gains, so nearby filters can pull the response away from a handle.
+    let prev = ui.canvas.Pt.new(12.0, 108.0)
+    let left = prev
+    let shade = ui.Color.from_rgb(ACCENT, 0.27)
+    let fade = ui.Color.from_rgb(ACCENT, 0.03)
+    for i in 0..129 {
+        let t = i.to_f64() / 128.0
+        let db = response(bands, 20.0*std.f64.pow(1000.0,t)).to_f32()
+        let at = ui.canvas.Pt.new(12.0+(width-24.0)*t.to_f32(), 198.0-180.0*ui.clamp01(0.5+db/12.0))
+        if i > 0 { c.line(prev, at, stroke(ACCENT, 2.5)) }
+        if i > 0 && i%2 == 0 {
+            let a = ui.canvas.Pt.new(left.x, 108.0)
+            let b = ui.canvas.Pt.new(at.x, 108.0)
+            c.tri(a, left, at, fade, shade, shade, 0)
+            c.tri(a, at, b, fade, shade, fade, 0)
+        }
+        if i%2 == 0 { left = at }
+        prev = at
+    }
+    for k in 0..9 {
+        if k == selected { continue }
+        let i = if k == 8 { selected } else { k }
+        let x = band_x(bands[i].hz, width)
+        let y = band_y(bands[i].half_db)
+        let curve_y = 198.0-180.0*ui.clamp01(0.5+response(bands,bands[i].hz.to_f64()).to_f32()/12.0)
+        if (curve_y-y).abs() > 8.0 { line(mut c, x,y,x,curve_y, 1.0, 0xb45c50) }
+        if i == selected { c.arc(ui.canvas.Pt.new(x,y), 12.0, 0.0, 6.28318, stroke(ACCENT, 1.5)) }
+        line(mut c, x,y,x+0.1,y, 16.0, 0x111114)
+        line(mut c, x,y,x+0.1,y, 12.0, if i == selected { 0xffffff } else { ACCENT })
+        if i != selected { line(mut c, x,y,x+0.1,y, 7.0, 0x1d1d20) }
+    }
+}
+
+fn graph(mut v: ui.View<Msg>, d: Desktop, b: Vec<Band>, width: f32) {
+    let w = width - 46.0
+    let bg = v.style(ui.Style { bg: .Some(ink(0x1d1d21)), radius: 12.0 })
+    let scale = v.style(text_style(11.0, 0xb8b8c0, ui.FACE_MONO))
+    let focus = v.style(touch_style())
+    let i = d.selected_band
+    v.col("plot", ui.Box { style: bg, pad: ui.Insets.xy(7.0, 3.0) }) { mut v =>
+        v.row("graph", ui.Box {}) { mut v =>
+            v.col("axis", ui.Box { w: .Fixed(32.0), gap: 30.0, pad: ui.Insets.xy(0.0, 10.5) }) { mut v =>
+                for n in 0..5 {
+                    let value = 6 - n.to_i32()*3
+                    v.text_box("db$n", if value > 0 { "+$value" } else { "$value" }, .Fill, .Fixed(15.0), scale)
+                }
+            }
+            v.stack("points", ui.Box { w: .Fixed(w), h: .Fixed(216.0) }) { mut v =>
+                v.button_box("drag", "Equalizer graph", .Fill, .Fill, focus, .Select(i))
+                v.describe(0, "Band ${i+1}, ${b[i].hz} Hz, ${gain_label(b[i].half_db)} dB")
+                v.on_drag { ev =>
+                    if ev.kind is .Cancel { return .Some(.Cancel) }
+                    let .Some(ix) = nearest(d.editor, i, ev.start_x-ev.rect.x, ev.start_y-ev.rect.y, ev.rect.w) else { return .None }
+                    .Some(.Node(ix, drag_band(d.editor, ix, ev.dx, ev.dy, ev.rect.w), ev.kind is .End))
+                }
+                v.on_key(.Left, ui.Mods {}, .Select(if i > 0 { i-1 } else { 0 }))
+                v.on_key(.Right, ui.Mods {}, .Select(if i < 7 { i+1 } else { 7 }))
+                v.on_key(.Up, ui.Mods {}, .Set(.Gain(i), b[i].half_db+1))
+                v.on_key(.Down, ui.Mods {}, .Set(.Gain(i), b[i].half_db-1))
+                v.canvas("curve", ui.Size { w, h: 216.0 }) { mut c, _time => paint_graph(mut c, b, i, w) }
+                v.decorative()
+            }
+        }
+        v.row("frequency-axis", ui.Box { justify: .SpaceBetween, h: .Fixed(21.0) }) { mut v =>
+            v.label_styled("dB   20 Hz", scale)
+            v.label_styled("200", scale)
+            v.label_styled("2k", scale)
+            v.label_styled("20k", scale)
+        }
+    }
+}

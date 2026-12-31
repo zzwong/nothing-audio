@@ -1,0 +1,133 @@
+namespace nothing
+
+@derive(std.Json)
+struct Status {
+    connected: bool = false
+    battery: i32 = -1
+    model: str = ""
+    wear: str = "unknown"
+    anc: str = "unknown"
+    eq: str = "unknown"
+    spatial: str = "unknown"
+    latency: str = "unknown"
+    dual: str = "unknown"
+    firmware: str = ""
+    bands: Vec<Band> = []
+    editable: bool = false
+    error: str = ""
+}
+
+@derive(Copy, Eq)
+enum Action { Battery, Read, Apply, Bypass, Wear(u8), Anc(u8), Preset(u8), Spatial(u8), Latency(u8), Dual(u8) }
+
+fn mode(value: u8) -> str {
+    match value {
+        1 => "high", 2 => "mid", 3 => "low", 4 => "adaptive",
+        5 => "off", 7 => "transparency", _ => "unknown"
+    }
+}
+
+fn feature(data: [u8]) -> u8 {
+    if data.len() == 0 || data.len() != 1 + data[0].to_u64() * 2 { return 255 }
+    let result: u8 = 255
+    for i in 0..data[0].to_u64() {
+        if data[1 + i * 2] == 1 {
+            if result != 255 || data[2 + i * 2] > 1 { return 255 }
+            result = data[2 + i * 2]
+        }
+    }
+    result
+}
+
+fn noise(data: [u8]) -> u8 {
+    if data.len() % 3 != 0 { return 0 }
+    let result: u8 = 0
+    for i in 0..(data.len() / 3) {
+        if data[i * 3] == 1 {
+            let value = data[i * 3 + 1]
+            if result != 0 || data[i * 3 + 2] != 0 || mode(value) == "unknown" { return 0 }
+            result = value
+        }
+    }
+    result
+}
+
+fn read_settings(mut s: Status, seq: u8) -> bool needs { Radio } {
+    let .Some(features) = request(0xc00e, seq, b"") else { return false }
+    let .Some(levels) = request(0xc01e, seq + 1, [3u8]) else { return false }
+    s.wear = match feature(features) { 1 => "on", 0 => "off", _ => "unknown" }
+    s.anc = mode(noise(levels))
+    read_audio(mut s, seq + 2)
+    true
+}
+
+fn change(action: Action, s: Status) -> bool needs { Radio } {
+    if !available(action, s) { return false }
+    if selected(action, s) { return true }
+    let reply = match action {
+        .Wear(v) => request(0xf004, 10, [1u8, 1, v])
+        .Anc(v) => request(0xf00f, 10, [1u8, v, 0])
+        .Preset(v) => request(0xf010, 10, [v])
+        .Spatial(v) => request(0xf052, 10, [if v == 0 { 0u8 } else { 1u8 }, if v == 2 { 1u8 } else { 0u8 }])
+        .Latency(v) => request(0xf040, 10, [if v == 1 { 1u8 } else { 2u8 }])
+        .Dual(v) => request(0xf01a, 10, [v])
+        _ => return false
+    }
+    let .Some(ack) = move reply else { return false }
+    ack.len() == 0 || (ack.len() == 1 && ack[0] == 0)
+}
+
+const DISCONNECTED: str = "Connect your Headphone (1) Pro in Bluetooth settings."
+
+fn transaction(action: Action, payload: str) -> Status needs { Radio } {
+    defer Radio.close()
+    let pct = Radio.discover()
+    if pct < 0 {
+        return Status { error: match pct {
+            -2 => DISCONNECTED
+            -3 => "Connect only one Headphone (1) Pro."
+            _ => "Bluetooth service unavailable."
+        } }
+    }
+    let s = Status { connected: true, battery: if pct <= 100 { pct } else { -1 } }
+    if action == .Battery { return s }
+    let rc = Radio.open()
+    if rc < 0 {
+        s.error = match rc {
+            -4 => "Controls busy or session bus unavailable."
+            -5 => "BlueZ refused the control profile."
+            _ => "Could not open controls. Close other headphone apps."
+        }
+        return s
+    }
+    let .Some(id) = request(0xc01c, 1, b"") else {
+        s.error = "No model reply. Refresh to try again."
+        return s
+    }
+    if id.len() != 2 || word(id, 0) != 0xb192 {
+        s.error = "Unrecognized model. Controls disabled."
+        return s
+    }
+    s.model = "B192"
+    if !read_settings(mut s, 2) {
+        s.error = "No settings reply. Refresh to try again."
+        return s
+    }
+    if request(0xc042, 9, b"") is .Some(data) { s.firmware = version_text(data) }
+    fetch_curve(mut s, 20)
+    if action == .Apply {
+        if !apply_curve(mut s, payload) { s.error = "EQ not confirmed. Refresh before trying again." }
+    } else if action == .Bypass {
+        if s.eq != "advanced" || request(0xf04f, 21, [0u8]) is .None {
+            s.error = "Could not disable advanced EQ. Refresh to check."
+        } else {
+            read_audio(mut s, 22)
+            if s.eq == "advanced" || s.eq == "unknown" { s.error = "EQ change not confirmed." }
+        }
+    } else if action != .Read {
+        let ack = change(action, s)
+        let confirmed = read_settings(mut s, 11) && selected(action, s)
+        if !ack || !confirmed { s.error = "Change not confirmed. Refresh to check." }
+    }
+    s
+}

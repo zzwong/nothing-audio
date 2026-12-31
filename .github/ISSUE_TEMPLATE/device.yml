@@ -1,0 +1,46 @@
+name: Device report
+description: Request another model or share what worked with your headphones.
+title: "Device: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the Nothing Headphone (1) Pro (B192) has been tested for settings reads. Reports for other models are welcome. Please don't change settings just to file a report.
+
+        **Leave out Bluetooth addresses, serial numbers, account names, track titles and raw logs.** This issue is public.
+  - type: input
+    id: model
+    attributes:
+      label: Model as printed on the product or box
+      placeholder: Nothing Headphone (1) Pro
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version, if known
+      placeholder: 1.0.1.43
+  - type: input
+    id: system
+    attributes:
+      label: Linux distribution and desktop
+      placeholder: Fedora 44, GNOME Wayland
+    validations:
+      required: true
+  - type: dropdown
+    id: connected
+    attributes:
+      label: Does the device connect in system Bluetooth settings?
+      options:
+        - "Yes"
+        - "No"
+        - Not tried
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What worked, or what would you like to use?
+      description: Include the features you care about. If a setting changed, tell us what you observed on the headset, not just what the app displayed.
+    validations:
+      required: true

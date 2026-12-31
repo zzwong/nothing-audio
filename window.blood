@@ -1,0 +1,48 @@
+namespace nothing
+
+extern service Frame {
+    fn titlebar() -> i32 = "nb_titlebar";
+    fn action(value: i32) = "nb_window_action";
+}
+
+fn window_key(mut v: ui.View<Msg>, name: str, op: i32, style: ui.StyleId) {
+    v.stack(name, ui.Box { w: .Fixed(32.0), h: .Fixed(30.0) }) { mut v =>
+        v.button_box("action", name, .Fill, .Fill, style, if op == 3 { .Quit } else { .Window(op) })
+        v.canvas("glyph", ui.Size { w: 32.0, h: 30.0 }) { mut c, _time =>
+            if op == 3 {
+                line(mut c, 12.0, 11.0, 20.0, 19.0, 1.6, 0xf0efec)
+                line(mut c, 20.0, 11.0, 12.0, 19.0, 1.6, 0xf0efec)
+            } else {
+                line(mut c, 12.0, 19.0, 20.0, 19.0, 1.5, 0xe0dfe0)
+                if op == 2 {
+                    line(mut c, 12.0, 11.0, 20.0, 11.0, 1.5, 0xe0dfe0)
+                    line(mut c, 12.0, 11.0, 12.0, 19.0, 1.5, 0xe0dfe0)
+                    line(mut c, 20.0, 11.0, 20.0, 19.0, 1.5, 0xe0dfe0)
+                }
+            }
+        }
+        v.decorative()
+    }
+}
+
+fn titlebar(mut v: ui.View<Msg>) {
+    let title = v.style(text_style(13.0, 0xe2e1df, ui.FACE_MEDIUM))
+    let key = v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ink(0x202024)), ..button_style(false, 30.0) })
+    let close = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(ink(0xc73e32)), ..button_style(false, 30.0) })
+    v.row("titlebar", ui.Box { h: .Fixed(40.0), pad: ui.Insets.xy(10.0, 5.0), gap: 6.0, align: .Center }) { mut v =>
+        v.spacer("indent", .Fixed(4.0), .Fixed(1.0))
+        v.label_styled("Nothing Audio for Linux", title)
+        v.space()
+        window_key(mut v, "Minimize", 1, key)
+        window_key(mut v, "Maximize or restore", 2, key)
+        window_key(mut v, "Close", 3, close)
+    }
+}
+
+fn window(d: Desktop, mut v: ui.View<Msg>, framed: bool) {
+    let base = v.style(ui.Style { bg: .Some(ink(0x141416)) })
+    v.col("window", ui.Box { h: .Fill, style: base }) { mut v =>
+        if framed { titlebar(mut v) }
+        draw(d, mut v)
+    }
+}
