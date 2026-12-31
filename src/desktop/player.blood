@@ -6,6 +6,8 @@ priv const PLAYBACK_TICKS: u8 = 32
 priv struct Track {
     playback_ticks: u8 = 0
     stamp: u32 = 0
+    source: str = ""
+    sink: str = ""
     title: str = ""
     artist: str = ""
     position: i64 = 0
@@ -28,8 +30,9 @@ priv fn media_text(data: [u8]) -> str {
 priv fn refresh_playback(mut track: Track, regular_tick: bool) needs { host.Media } {
     let title = std.bytes.Bytes.zeroed(512)
     let artist = std.bytes.Bytes.zeroed(512)
+    let source = std.bytes.Bytes.zeroed(128)
     let position: i64 = 0
-    let stamp = host.Media.snapshot(mut title.slice_mut(0, 512), mut artist.slice_mut(0, 512), mut position, mut track.length)
+    let stamp = host.Media.snapshot(mut title.slice_mut(0, 512), mut artist.slice_mut(0, 512), mut source.slice_mut(0, 128), mut position, mut track.length)
     // Don't flash the previous position or level while the worker waits on
     // D-Bus/PipeWire. Drop optimistic values on target change or timeout.
     if track.seek_wait == 0 || stamp != track.stamp || (track.position-position).abs() < 1500000 {
@@ -39,6 +42,7 @@ priv fn refresh_playback(mut track: Track, regular_tick: bool) needs { host.Medi
     if stamp != track.stamp {
         track.playback_ticks = 0
         track.stamp = stamp
+        track.source = media_text(source)
         track.title = media_text(title)
         track.artist = media_text(artist)
     }
@@ -48,7 +52,9 @@ priv fn refresh_track(mut track: Track) needs { host.Media } {
     refresh_playback(mut track, true)
     let codec = std.bytes.Bytes.zeroed(40)
     let volume: i32 = -1
-    let rev = host.Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40))
+    let sink = std.bytes.Bytes.zeroed(256)
+    let rev = host.Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40), mut sink.slice_mut(0, 256))
+    track.sink = media_text(sink)
     if rev != track.output || track.level_wait == 0 || volume == track.volume || volume < 0 {
         track.volume = volume
         track.level_wait = 0
@@ -158,7 +164,8 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let byline = text_style(13.0, SUB, ui.FACE_REGULAR)
     let art = width >= 395.0
     let max_text = if narrow { width - (if art { 245.0 } else { 180.0 }) } else { 183.0 }
-    let title = if track.title == "" { "Now playing" } else { fit_line(mut v, track.title, name.font, max_text) }
+    let can_raise = (track.stamp & CAN_RAISE) != 0
+    let title = if track.title == "" { "Now playing" } else { fit_line(mut v, track.title, name.font, max_text - (if can_raise { 20.0 } else { 0.0 })) }
     let artist = if track.title == "" { "Start playback in a media app" }
         else if track.artist == "" { if playing { "Playing" } else { "Paused" } }
         else { fit_line(mut v, track.artist, byline.font, max_text) }
@@ -167,9 +174,31 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let dock = v.style(ui.Style { bg: .Some(ink(0x202023)), radius: 15.0 })
     v.col("player", ui.Box { style: dock, pad: ui.Insets.xy(16.0, 14.0), gap: 7.0 }) { mut v =>
         v.row("media", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
-            if art { cover(mut v, track) }
+            if art {
+                v.stack("art", ui.Box { w: .Fixed(52.0), h: .Fixed(52.0) }) { mut v =>
+                    cover(mut v, track)
+                    if can_raise {
+                        let style = v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()),
+                            focus_for: v.scope_id().child("raise"), radius: 6.0, pad: ui.Insets.zero() })
+                        v.button_box("raise", "Open ${track.source}", .Fill, .Fill, style, .Raise(track.stamp))
+                    }
+                }
+            }
             v.col("metadata", ui.Box { w: if narrow { .Fill } else { .Fixed(183.0) }, gap: 3.0 }) { mut v =>
-                v.text_box("title", title, .Fill, .Fixed(20.0), primary)
+                if can_raise {
+                    let x = v.measure_text(title, name.font) + 7.0
+                    v.stack("title", ui.Box { h: .Fixed(20.0) }) { mut v =>
+                        let link = v.style(ui.Style { focus_for: v.scope_id().child("open"), bg: .Some(ui.Color.clear()),
+                            hover_color: .Some(ink(ACCENT)), pad: ui.Insets.zero(), ..name })
+                        v.button_box("open", title, .Fill, .Fill, link, .Raise(track.stamp))
+                        v.canvas("arrow", ui.Size { w: x+10.0, h: 20.0 }) { mut c, _t =>
+                            line(mut c, x, 14.0, x+7.0, 7.0, 1.5, SUB)
+                            line(mut c, x+1.0, 7.0, x+7.0, 7.0, 1.5, SUB)
+                            line(mut c, x+7.0, 7.0, x+7.0, 13.0, 1.5, SUB)
+                        }
+                        v.decorative()
+                    }
+                } else { v.text_box("title", title, .Fill, .Fixed(20.0), primary) }
                 v.text_box("artist", artist, .Fill, .Fixed(18.0), secondary)
             }
             if track.title != "" {
@@ -182,5 +211,6 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
             }
         }
         if narrow { timeline(mut v, d, width-32.0) }
+        route_bar(mut v, track, width-32.0)
     }
 }

@@ -84,6 +84,22 @@ try:
         subprocess.run(['import', '-window', 'root', filename], check=True)
         sys.exit(0)
     window = test_window()
+    routes = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
+                               '-i', os.environ['DISPLAY'], '-t', '7', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '.build/routes.mp4'])
+    click(60, 635)   # Cover and title both raise the displayed owner.
+    click(145, 627)
+    click(135, 682)
+    subprocess.run(['import', '-window', 'root', '.build/sources.png'], check=True)
+    click(430, 176)  # Pin the paused browser despite Spotify playing.
+    check_transport(paused=True)
+    click(407, 636)
+    click(135, 682)
+    click(430, 117)  # Restore automatic selection.
+    check_transport(paused=False)
+    click(760, 682)
+    subprocess.run(['import', '-window', 'root', '.build/outputs.png'], check=True)
+    click(430, 176)  # Speakers. Subsequent dial gestures must still target the headset.
+    assert routes.wait(timeout=5) == 0
     subprocess.run(['import', '-window', 'root', '.build/before.png'], check=True)
     film = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
                              '-i', os.environ['DISPLAY'], '-t', '16.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '.build/controls.mp4'])

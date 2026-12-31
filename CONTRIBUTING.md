@@ -34,7 +34,7 @@ tests/check.sh --ui
 tests/wayland.sh
 ```
 
-The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe, PipeWire and `pipewire-pulse`. It uses two virtual outputs and simulated MPRIS players. Review `.build/before.png`, `.build/eq-edited.png`, `.build/after.png`, `.build/narrow-*.png` and `.build/controls.mp4`. The Wayland run needs Mutter with headless support and exercises drag, maximize and close in a private compositor.
+The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe, PipeWire, `pipewire-pulse` and WirePlumber with the `policy` profile. It uses two virtual outputs and simulated MPRIS players. Review `.build/routes.mp4`, `.build/before.png`, `.build/eq-edited.png`, `.build/after.png`, `.build/narrow-*.png` and `.build/controls.mp4`. The Wayland run needs Mutter with headless support and exercises drag, maximize and close in a private compositor.
 
 ## Send a change
 

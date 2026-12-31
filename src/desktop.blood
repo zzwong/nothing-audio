@@ -2,6 +2,7 @@ namespace nothing
 
 @derive(Copy)
 priv enum Msg {
+    Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
     Click(headset.Action), Poll, Check, Window(i32), TrackChanged, PlaybackTick, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
     OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
@@ -13,6 +14,8 @@ priv struct Desktop {
     target: u32 = 0
     status: headset.Status = headset.Status {}
     track: Track = Track {}
+    picker: Option<Picker> = .None
+    choices: Vec<Choice> = []
     preview: Option<Preview> = .None
     editor: Vec<headset.Band> = []
     selected_band: u64 = 0
@@ -45,7 +48,26 @@ priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.M
         .Node(i, band, done) => move_node(mut d, i, band, done)
         .Select(i) => if i < d.editor.len() { d.selected_band = i }
         .Window(value) => host.Frame.action(value)
-        .TrackChanged => refresh_track(mut d.track)
+        .TrackChanged => {
+            refresh_track(mut d.track)
+            if d.picker is .Some(kind) { d.choices = choices(kind) }
+        }
+        .Raise(stamp) => host.Media.command(stamp, CAN_RAISE)
+        .Browse(kind) => {
+            d.picker = .Some(kind)
+            d.choices = choices(kind)
+        }
+        .Dismiss => d.picker = .None
+        .Choose(kind, token) => if d.picker == .Some(kind) {
+            match kind {
+                .Source => {
+                    host.Media.select_source(token)
+                    d.track.playback_ticks = PLAYBACK_TICKS
+                }
+                .Output => host.Media.select_sink(token)
+            }
+            d.picker = .None
+        }
         .PlaybackTick => if d.track.playback_ticks > 0 {
             d.track.playback_ticks -= 1
             refresh_playback(mut d.track, false)

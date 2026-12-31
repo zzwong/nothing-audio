@@ -11,6 +11,7 @@ class Player(dbus.service.Object):
         self.bus = dbus.SessionBus(private=True)
         self.name = dbus.service.BusName('org.mpris.MediaPlayer2.' + name, self.bus)
         super().__init__(self.bus, '/org/mpris/MediaPlayer2')
+        self.identity = name.title()
         self.playing = playing
         self.tracks = ['Paper Satellites', 'A long title with accents — Après la pluie, une nuit de décembre']
         self.index = 0
@@ -31,8 +32,16 @@ class Player(dbus.service.Object):
 
     @dbus.service.method('org.freedesktop.DBus.Properties', in_signature='ss', out_signature='v')
     def Get(self, interface, name):
+        if interface == 'org.mpris.MediaPlayer2':
+            if name == 'Identity': return self.identity
+            if name == 'CanRaise': return self.identity == 'Spotify'
         assert name == 'Position' and interface == PLAYER
         return dbus.Int64(self.position)
+
+    @dbus.service.method('org.mpris.MediaPlayer2')
+    def Raise(self):
+        assert self.identity == 'Spotify'
+        self.actions.append('Raise')
 
     @dbus.service.method(PLAYER, in_signature='ox')
     def SetPosition(self, track, position):

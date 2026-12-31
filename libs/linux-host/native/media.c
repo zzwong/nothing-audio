@@ -1,5 +1,6 @@
 // Read local MPRIS metadata off the UI thread, without activating players.
 #include "jobs.h"
+#include "choices.h"
 #include <systemd/sd-bus.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -12,9 +13,9 @@
 #define PLAYER "org.mpris.MediaPlayer2.Player"
 #define OBJECT "/org/mpris/MediaPlayer2"
 
-enum { PLAYING = 1, PREV = 2, TOGGLE = 4, NEXT = 8, SEEK_TRACK = 16 };
+enum { PLAYING = 1, PREV = 2, TOGGLE = 4, NEXT = 8, SEEK_TRACK = 16, RAISE = 32 };
 typedef struct {
-    char owner[256], title[512], artist[512];
+    char owner[256], title[512], artist[512], source[128];
     unsigned flags, rank;
     char id[512], cover[128];
     int64_t length, position;
@@ -90,7 +91,18 @@ static int parse_player(sd_bus_message *m, Player *p) {
     return 1;
 }
 
-static Player find_player(sd_bus *bus) {
+static void identify(sd_bus *bus, Player *p, const char *fallback) {
+    const char *root = "org.mpris.MediaPlayer2";
+    char *identity = NULL;
+    int can_raise = 0;
+    sd_bus_get_property_string(bus, p->owner, OBJECT, root, "Identity", NULL, &identity);
+    copy_line(p->source, sizeof p->source, identity && *identity ? identity : fallback);
+    free(identity);
+    if (sd_bus_get_property_trivial(bus, p->owner, OBJECT, root, "CanRaise", NULL, 'b', &can_raise) >= 0 && can_raise)
+        p->flags |= RAISE;
+}
+
+static Player find_player(sd_bus *bus, char *preferred, Choices *sources) {
     Player best = {0};
     char **names = NULL;
     if (sd_bus_list_names(bus, &names, NULL) < 0) return best;
@@ -101,7 +113,13 @@ static Player find_player(sd_bus *bus) {
             if (sd_bus_message_new_method_call(bus, &call, *n, OBJECT, "org.freedesktop.DBus.Properties", "GetAll") >= 0 &&
                 sd_bus_message_set_auto_start(call, 0) >= 0 && sd_bus_message_append(call, "s", PLAYER) >= 0 &&
                 sd_bus_call(bus, call, 300000, NULL, &reply) >= 0 && parse_player(reply, &p)) {
+                identify(bus, &p, *n + strlen(SERVICE));
                 if (!strcmp(*n, SERVICE "spotify")) ++p.rank;
+                int chosen = !strcmp(p.owner, preferred);
+                if (chosen) p.rank = 10;
+                char label[256];
+                snprintf(label, sizeof label, "%s  ·  %.116s", p.source, p.title);
+                add_choice(sources, p.owner, label, chosen);
                 if (p.rank > best.rank) best = p;
             }
             sd_bus_message_unref(reply);
@@ -110,6 +128,7 @@ static Player find_player(sd_bus *bus) {
         free(*n);
     }
     free(names);
+    if (best.rank != 10) preferred[0] = 0;
     if (best.length > 0 && sd_bus_get_property_trivial(bus, best.owner, OBJECT, PLAYER, "Position", NULL, 'x', &best.position) < 0) {
         best.length = 0;
         best.flags &= ~SEEK_TRACK;
@@ -122,6 +141,9 @@ static Player find_player(sd_bus *bus) {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
 static Player current;
+static Choices sources;
+static char selection[256];
+static int selecting;
 static unsigned pending, generation;
 static int64_t target, sampled;
 static int64_t micros(void) {
@@ -132,6 +154,7 @@ static int64_t micros(void) {
 static void *media_loop(void *unused) {
     (void)unused;
     sd_bus *bus = NULL;
+    char preferred[256] = "";
     // A player can acknowledge a command before its properties change. Only
     // retry reads, stopping at a new snapshot or after a short backoff.
     static const int delays_ms[] = {35, 70, 140, 280};
@@ -140,8 +163,12 @@ static void *media_loop(void *unused) {
     int64_t seek_to = 0;
     for (;;) {
         if (!bus && sd_bus_open_user(&bus) >= 0) sd_bus_set_method_call_timeout(bus, 400000);
-        Player fresh = bus ? find_player(bus) : (Player){0};
+        Choices next = {0};
+        add_choice(&next, "", "Automatic", 0);
+        Player fresh = bus ? find_player(bus, preferred, &next) : (Player){0};
+        next.items[0].selected = !*preferred;
         pthread_mutex_lock(&lock);
+        publish_choices(&sources, &next);
         sampled = micros();
         current.position = fresh.position;
         if (memcmp(&current, &fresh, sizeof fresh)) {
@@ -163,7 +190,12 @@ static void *media_loop(void *unused) {
             awaiting = 0;
             until.tv_sec += 2;
         }
-        while (!pending && pthread_cond_timedwait(&wake, &lock, &until) == 0) {}
+        while (!pending && !selecting && pthread_cond_timedwait(&wake, &lock, &until) == 0) {}
+        if (selecting) {
+            strcpy(preferred, selection);
+            selecting = 0;
+            awaiting = 0;
+        }
         unsigned op = pending;
         int64_t position = target;
         pending = 0;
@@ -172,7 +204,9 @@ static void *media_loop(void *unused) {
             probe = 0;
             awaiting = 0;
         }
-        if (op == SEEK_TRACK && bus && (fresh.flags & op)) {
+        if (op == RAISE && bus && (fresh.flags & op)) {
+            sd_bus_call_method(bus, fresh.owner, OBJECT, "org.mpris.MediaPlayer2", "Raise", NULL, NULL, "");
+        } else if (op == SEEK_TRACK && bus && (fresh.flags & op)) {
             seek_to = position;
             if (sd_bus_call_method(bus, fresh.owner, OBJECT, PLAYER, "SetPosition", NULL, NULL, "ox", fresh.id, position) >= 0)
                 awaiting = op;
@@ -192,10 +226,11 @@ void nb_media_start(void) {
     if (!pthread_create(&thread, NULL, media_loop, NULL)) pthread_detach(thread);
     nb_output_start();
 }
-uint32_t nb_media_snapshot(char *title, size_t n, char *artist, size_t m, int64_t *position, int64_t *length) {
+uint32_t nb_media_snapshot(char *title, size_t n, char *artist, size_t m, char *source, size_t cap, int64_t *position, int64_t *length) {
     pthread_mutex_lock(&lock);
     copy_line(title, n, current.title);
     copy_line(artist, m, current.artist);
+    copy_line(source, cap, current.source);
     *length = current.length > 0 && current.length < 604800000000LL ? current.length : 0;
     *position = current.position;
     if (*position < 0 || *position > *length) *position = 0;
@@ -204,6 +239,23 @@ uint32_t nb_media_snapshot(char *title, size_t n, char *artist, size_t m, int64_
     uint32_t state = (generation << 8) | current.flags;
     pthread_mutex_unlock(&lock);
     return state;
+}
+uint32_t nb_source_at(unsigned i, char *label, size_t n, int *selected) {
+    pthread_mutex_lock(&lock);
+    uint32_t token = choice_at(&sources, i, label, n, selected);
+    pthread_mutex_unlock(&lock);
+    return token;
+}
+void nb_select_source(uint32_t token) {
+    pthread_mutex_lock(&lock);
+    for (unsigned i = 0; i < sources.count; ++i) {
+        if (sources.items[i].token != token) continue;
+        strcpy(selection, sources.items[i].key);
+        selecting = 1;
+        pthread_cond_signal(&wake);
+        break;
+    }
+    pthread_mutex_unlock(&lock);
 }
 void nb_seek(uint32_t state, int64_t position) {
     pthread_mutex_lock(&lock);
@@ -215,7 +267,7 @@ void nb_seek(uint32_t state, int64_t position) {
     pthread_mutex_unlock(&lock);
 }
 void nb_media_command(uint32_t state, unsigned op) {
-    if (op != PREV && op != NEXT && op != TOGGLE) return;
+    if (op != PREV && op != NEXT && op != TOGGLE && op != RAISE) return;
     pthread_mutex_lock(&lock);
     if ((state >> 8) == generation && !pending && (op & current.flags)) {
         pending = op;

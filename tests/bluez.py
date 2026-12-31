@@ -163,7 +163,7 @@ if 'WRITES' in os.environ and len(writes) != int(os.environ['WRITES']):
     print('Unexpected writes:', writes, file=sys.stderr)
     sys.exit(3)
 if os.getenv('TEST_MPRIS') == '1':
-    assert music.actions == ['Pause', 'Play', 'Next', 'Previous', 'SetPosition'], music.actions
+    assert music.actions == ['Raise', 'Raise', 'Pause', 'Play', 'Next', 'Previous', 'SetPosition'], music.actions
     assert 85000000 < music.position < 95000000, music.position
     assert settings[0xc04c] == b'\x01'
     curve = settings[0xc04d]
@@ -171,5 +171,5 @@ if os.getenv('TEST_MPRIS') == '1':
     assert struct.unpack_from('<ff', curve, 7 + 3 * 13) == (-3, 426)
     gain, hz, q = struct.unpack_from('<fff', curve, 7 + 6 * 13)
     assert (gain, hz, round(q, 1)) == (2, 6300, 1.1), (gain, hz, q)
-    assert browser.actions == [], browser.actions
+    assert browser.actions == ['Next'], browser.actions
 sys.exit(proc.returncode)

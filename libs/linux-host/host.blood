@@ -28,8 +28,12 @@ pub extern service Frame {
 /// MPRIS and output workers publish snapshots, never UI callbacks.
 pub extern service Media {
     fn start() = "nb_media_start"
-    fn snapshot(mut title: [u8], mut artist: [u8], mut position: i64, mut length: i64) -> u32 = "nb_media_snapshot"
-    fn output(mut volume: i32, mut muted: i32, mut codec: [u8]) -> u32 = "nb_output_snapshot"
+    fn snapshot(mut title: [u8], mut artist: [u8], mut source: [u8], mut position: i64, mut length: i64) -> u32 = "nb_media_snapshot"
+    fn output(mut volume: i32, mut muted: i32, mut codec: [u8], mut sink: [u8]) -> u32 = "nb_output_snapshot"
+    fn source_at(index: u32, mut label: [u8], mut selected: i32) -> u32 = "nb_source_at"
+    fn sink_at(index: u32, mut label: [u8], mut selected: i32) -> u32 = "nb_sink_at"
+    fn select_source(token: u32) = "nb_select_source"
+    fn select_sink(token: u32) = "nb_select_sink"
     fn change(revision: u32, value: i32) = "nb_output_change"
     fn seek(stamp: u32, position: i64) = "nb_seek"
     fn revision() -> u32 = "nb_cover_revision"

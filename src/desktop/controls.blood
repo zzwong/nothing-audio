@@ -203,6 +203,7 @@ priv fn draw(d: Desktop, mut v: ui.View<Msg>) {
     let margin = if wide { 22.0 } else { 14.0 }
     let inner = v.width() - 2.0 * margin
     let width = if inner > 1050.0 { 1050.0 } else if inner < 260.0 { 260.0 } else { inner }
+    if d.picker is .Some(kind) { picker(mut v, kind, d.choices, width); return }
     let panel = if wide { width - 306.0 } else { width }
     let editing = d.editor.len() == 8
     v.scroll(if editing { "studio" } else { "page" }, ui.Box { h: .Fill }) { mut v =>

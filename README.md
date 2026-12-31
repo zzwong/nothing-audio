@@ -48,7 +48,8 @@ Run `./install.sh` to add **Nothing Audio for Linux** to your app launcher and `
 - **Noise control** — Choose cancellation strength, Transparency or Off where available. Open-ear profiles without ANC omit the section.
 - **Sound** — Choose the EQ and spatial modes your product offers. For example, Nothing Ear has Balanced, Bass, Treble and Voice, while CMF Headphone Pro has five listening presets.
 - **Device** — Toggle wear detection, low latency and dual connection. Check battery, firmware and the active Bluetooth codec. The app does not switch codecs.
-- **Now Playing** — Control the displayed MPRIS player. That may not be the app playing through the headphones. Spotify cover art can load from `i.scdn.co`. [Privacy and routing →](docs/compatibility.md#privacy-and-audio-routing)
+- **Source** — Choose a playing or paused app, or let **Automatic** follow playback. When the song title has an arrow, click the title or artwork to bring the player forward.
+- **Output** — Choose the system default audio device. Apps with their own routing may stay on another output. This does not change which player the playback buttons control. [Privacy and routing →](docs/compatibility.md#privacy-and-audio-routing)
 
 ## Advanced EQ
 

@@ -1,0 +1,97 @@
+namespace nothing
+
+priv const CAN_RAISE: u32 = 32
+
+@derive(Copy, Eq)
+priv enum Picker { Source, Output }
+priv struct Choice { token: u32, name: str, selected: bool }
+
+priv fn choices(kind: Picker) -> Vec<Choice> needs { host.Media } {
+    let rows: Vec<Choice> = []
+    let buf = std.bytes.Bytes.zeroed(256)
+    for i in 0..32 {
+        let selected: i32 = 0
+        let token = match kind {
+            .Source => host.Media.source_at(i.to_u32(), mut buf.slice_mut(0, 256), mut selected)
+            .Output => host.Media.sink_at(i.to_u32(), mut buf.slice_mut(0, 256), mut selected)
+        }
+        if token == 0 { break }
+        rows.push(Choice { token, name: media_text(buf), selected: selected == 1 })
+    }
+    rows
+}
+
+priv fn route_button(mut v: ui.View<Msg>, kind: Picker, value: str, width: f32) {
+    let key = if kind == .Source { "Source" } else { "Output" }
+    let font = ui.Font.aligned(12.5, ui.FACE_MEDIUM, .Center)
+    let name = fit_line(mut v, value, font, width-42.0)
+    let style = ui.Style {
+        font, color: .Some(ink(TEXT)), bg: .Some(ink(0x2c2c30)), hover_bg: .Some(ink(0x39393e)),
+        radius: 7.0, pad: ui.Insets.xy(4.0, 5.0)
+    }
+    v.stack(key, ui.Box { w: .Fixed(width), h: .Fixed(26.0) }) { mut v =>
+        let button = v.style(ui.Style { focus_for: v.scope_id().child("pick"), ..style })
+        v.button_box("pick", name, .Fill, .Fill, button, .Browse(kind))
+        v.canvas("chevron", ui.Size { w: width, h: 26.0 }) { mut c, _t =>
+            line(mut c, width-17.0, 11.5, width-13.5, 15.0, 1.5, SUB)
+            line(mut c, width-13.5, 15.0, width-10.0, 11.5, 1.5, SUB)
+        }
+        v.decorative()
+    }
+}
+
+priv fn route_bar(mut v: ui.View<Msg>, t: Track, width: f32) {
+    let narrow = width < 520.0
+    let source = if t.source == "" { "Automatic" } else { t.source.clone() }
+    let output = if t.sink == "" { "Choose output" } else { t.sink.clone() }
+    v.row("routes", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        if !narrow { label(mut v, "Source", 12.0, SUB, ui.FACE_REGULAR) }
+        route_button(mut v, .Source, source, if narrow { width*0.4 } else { 140.0 })
+        if !narrow {
+            v.rect("space", ui.Box { w: .Fill })
+            label(mut v, "Output", 12.0, SUB, ui.FACE_REGULAR)
+        }
+        route_button(mut v, .Output, output, if narrow { width*0.6-8.0 } else { 248.0 })
+    }
+}
+
+priv fn picker(mut v: ui.View<Msg>, kind: Picker, rows: Vec<Choice>, width: f32) {
+    let source = kind == .Source
+    let title = if source { "Playback source" } else { "System output" }
+    let w = if width > 560.0 { 560.0 } else { width }
+    v.key(.Escape, ui.Mods {}, .Dismiss)
+    v.scroll("picker", ui.Box { h: .Fill }) { mut v =>
+        v.col("center", ui.Box { align: .Center, pad: ui.Insets.xy(0.0, 24.0) }) { mut v =>
+            v.col("list", ui.Box { w: .Fixed(w), gap: 10.0 }) { mut v =>
+                v.row("heading", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+                    label(mut v, title, 22.0, TEXT, ui.FACE_SEMIBOLD)
+                    action_button(mut v, "back", "Back", 68.0, .Dismiss)
+                }
+                label(mut v, if source { "Choose which app the playback buttons control." } else { "Change the default output for all apps." }, 13.0, SUB, ui.FACE_REGULAR)
+                if rows.is_empty() { label(mut v, "No devices available", 14.0, TEXT, ui.FACE_REGULAR) }
+                for row in rows {
+                    let key = "choice-${row.token}"
+                    let font = ui.Font.sized(14.0, ui.FACE_MEDIUM)
+                    let name = fit_line(mut v, row.name, font, w-64.0)
+                    let style = v.style(ui.Style { font, radius: 10.0, pad: ui.Insets.xy(16.0, 14.0),
+                        color: .Some(ink(if row.selected { ACCENT } else { TEXT })),
+                        bg: .Some(ink(if row.selected { 0x342523 } else { 0x232326 })),
+                        hover_bg: .Some(ink(0x38383b)), focus_for: v.scope_id().child(key).child("select") })
+                    v.stack(key, ui.Box { h: .Fixed(48.0) }) { mut v =>
+                        v.button_box("select", name, .Fill, .Fill, style, .Choose(kind, row.token))
+                        if row.selected {
+                            v.describe(ui.SELECTED, "Selected")
+                            v.canvas("check", ui.Size { w, h: 48.0 }) { mut c, _t =>
+                                line(mut c, w-32.0, 24.0, w-28.0, 28.0, 2.0, ACCENT)
+                                line(mut c, w-28.0, 28.0, w-20.0, 19.0, 2.0, ACCENT)
+                            }
+                            v.decorative()
+                        }
+                    }
+                }
+                if source { label(mut v, "Automatic follows the active player.", 13.0, SUB, ui.FACE_REGULAR) }
+                else { label(mut v, "The volume dial still controls your headphones.", 13.0, SUB, ui.FACE_REGULAR) }
+            }
+        }
+    }
+}

@@ -35,7 +35,9 @@ The editor accepts an empty slot or a compatible eight-band curve. It will not c
 ## Privacy and audio routing
 
 - Headset control uses local BlueZ services. The desktop does not install a daemon or require a Nothing account.
-- The desktop reads local MPRIS metadata, including track title, artist, duration, position and artwork URL. The displayed player may be routed to a different output. Playing sessions win over paused ones; Spotify wins a tie.
+- The desktop reads local MPRIS metadata, including track title, artist, duration, position and artwork URL. **Source** selects the app the playback buttons control. **Automatic** prefers playing sessions over paused ones, with Spotify winning a tie. Selecting an app does not start playback. Selection returns to Automatic when the player disappears or the desktop restarts.
+- If the player advertises MPRIS `CanRaise`, click its title or artwork to request that it show its window. Some browsers and window managers do not support bringing a player forward.
+- **Output** changes the system default using `pactl set-default-sink`. Your session manager decides whether existing streams follow. The desktop never moves individual streams or changes the default on startup.
 - Cover art is the desktop’s network feature. For a matching `https://i.scdn.co/image/` URL, the desktop can request the JPEG from Spotify’s CDN. This discloses the image request and network address to the CDN. The app keeps the decoded image in memory. It does not follow redirects, read local artwork paths or download audio. The CLI does not start the artwork loader.
 - The volume dial and mute button address the Bluetooth sink, not the displayed player or system default. The codec label reports what PipeWire negotiated. The app does not alter your codec preference.
 
