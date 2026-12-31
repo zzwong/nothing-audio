@@ -20,9 +20,13 @@ priv fn slider(mut v: ui.View<Msg>, rail: Rail, label: str, width: f32, value: i
     if width < 18.0 || high <= low { return }
     let ratio = (clamp(value, low, high) - low).to_f32() / (high - low).to_f32()
     let x = 6.0 + ratio * (width - 12.0)
-    let clear = v.style(touch_style())
     v.stack(label, ui.Box { w: .Fixed(width), h: .Fixed(24.0) }) { mut v =>
         if enabled {
+            // The moving thumb is pointer feedback. Reserve the ring for keyboard focus.
+            let clear = v.style(ui.Style {
+                color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), pad: ui.Insets.zero(),
+                radius: 8.0, focus_for: v.scope_id().child("input")
+            })
             let more = Msg.Set(rail, clamp(value + step, low, high))
             let less = Msg.Set(rail, clamp(value - step, low, high))
             v.button_box("input", label, .Fill, .Fill, clear, more)
