@@ -23,15 +23,19 @@ def click(px, py, settle=.55):
     time.sleep(settle)
 
 
-def check_transport(paused):
-    # On the fixed Xvfb layout, the Play triangle fills the center pixel;
-    # the Pause bars leave it light. Check the rendered icon, not just D-Bus.
+def pixel_at(px, py):
     x.XGetImage.restype = c.c_void_p
-    image = c.c_void_p(x.XGetImage(display, x.XDefaultRootWindow(display), 363, 636,
+    image = c.c_void_p(x.XGetImage(display, x.XDefaultRootWindow(display), px, py,
                                   1, 1, c.c_ulong(-1), 2))
     assert image
-    pixel = x.XGetPixel(image, 0, 0) & 255
+    pixel = x.XGetPixel(image, 0, 0) & 0xffffff
     x.XDestroyImage(image)
+    return pixel
+
+
+def check_transport(paused):
+    # The Play triangle fills the center pixel; the Pause bars leave it light.
+    pixel = pixel_at(363, 636) & 255
     assert (pixel < 100) == paused, (paused, pixel)
 
 
@@ -134,10 +138,15 @@ try:
     subprocess.run(['import', '-window', 'root', '.build/after.png'], check=True)
     click(855, 203)
     key(b'Escape')
-    for w, h in [(380, 480), (520, 730)]:
+    # 694 is the default content height after the Wayland title bar.
+    for w, h in [(940, 694), (380, 480), (520, 730)]:
         x.XResizeWindow(display, window, w, h)
         x.XSync(display, False)
         time.sleep(.45)
+        # Both edges of the Source button and the gutter below must be visible.
+        px = 100 if w == 940 else 40
+        assert pixel_at(px, h-39) == pixel_at(px, h-23) == 0x2c2c30, (w, h)
+        assert pixel_at(px, h-4) == 0x141416, (w, h)
         subprocess.run(['import', '-window', 'root', '-crop', f'{w}x{h}+0+0', '+repage', f'.build/narrow-{w}.png'], check=True)
     assert app.poll() is None
 finally:

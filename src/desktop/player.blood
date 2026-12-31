@@ -156,7 +156,7 @@ priv fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     }
 }
 
-priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
     let track = d.track
     let playing = (track.stamp & 1) != 0
     let narrow = width < 650.0
@@ -172,7 +172,7 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let primary = v.style(name)
     let secondary = v.style(byline)
     let dock = v.style(ui.Style { bg: .Some(ink(0x202023)), radius: 15.0 })
-    v.col("player", ui.Box { style: dock, pad: ui.Insets.xy(16.0, 14.0), gap: 7.0 }) { mut v =>
+    v.col("player", ui.Box { w: .Fixed(width), style: dock, pad: ui.Insets.xy(16.0, if compact { 9.0 } else { 14.0 }), gap: 7.0 }) { mut v =>
         v.row("media", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
             if art {
                 v.stack("art", ui.Box { w: .Fixed(52.0), h: .Fixed(52.0) }) { mut v =>

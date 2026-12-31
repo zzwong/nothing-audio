@@ -198,7 +198,7 @@ priv fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     }
 }
 
-priv fn draw(d: Desktop, mut v: ui.View<Msg>) {
+priv fn draw(d: Desktop, mut v: ui.View<Msg>, height: f32) {
     let wide = v.width() >= 804.0
     let margin = if wide { 22.0 } else { 14.0 }
     let inner = v.width() - 2.0 * margin
@@ -206,8 +206,12 @@ priv fn draw(d: Desktop, mut v: ui.View<Msg>) {
     if d.picker is .Some(kind) { picker(mut v, kind, d.choices, width); return }
     let panel = if wide { width - 306.0 } else { width }
     let editing = d.editor.len() == 8
-    v.scroll(if editing { "studio" } else { "page" }, ui.Box { h: .Fill }) { mut v =>
-        v.col("center", ui.Box { align: .Center, pad: ui.Insets.xy(0.0, 16.0) }) { mut v =>
+    // Keep transport and routing outside the settings scrollport. On short
+    // windows spend the available height on controls, not outer gutters.
+    let compact = height < 734.0
+    let pad = if compact { ui.Insets.xy(0.0, 9.0) } else { ui.Insets { top: 16.0, bottom: 25.0 } }
+    v.col("body", ui.Box { h: .Fill, align: .Center, pad, gap: if compact { 9.0 } else { 18.0 } }) { mut v =>
+        v.scroll(if editing { "studio" } else { "page" }, ui.Box { w: .Fixed(width), h: .Fill }) { mut v =>
             v.col("content", ui.Box { w: .Fixed(width), gap: 18.0 }) { mut v =>
                 if !d.status.connected { offline(mut v, d, width) }
                 else {
@@ -221,8 +225,8 @@ priv fn draw(d: Desktop, mut v: ui.View<Msg>) {
                         }
                     }
                 }
-                player(mut v, d, width)
             }
         }
+        player(mut v, d, width, compact)
     }
 }
