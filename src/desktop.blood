@@ -1,59 +1,52 @@
 namespace nothing
 
-extern service Worker {
-    fn start(command: [u8], value: [u8], expected: u32) -> i32 = "nb_start";
-    fn result(mut data: [u8]) -> i32 = "nb_result";
-    fn has_settings() -> i32 = "nb_has_settings";
-    fn settings() = "nb_settings";
-}
-
 @derive(Copy)
 priv enum Msg {
-    Click(Action), Poll, Check, Window(i32), TrackChanged, Playback(u32, u32), Quit,
+    Click(headset.Action), Poll, Check, Window(i32), TrackChanged, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
-    OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, Band, bool), Settings
+    OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
 }
 @derive(std.Json)
-priv struct WorkerReply { target: u32, status: Status }
+priv struct WorkerReply { target: u32, status: headset.Status }
 
 priv struct Desktop {
     target: u32 = 0
-    status: Status = Status {}
+    status: headset.Status = headset.Status {}
     track: Track = Track {}
     preview: Option<Preview> = .None
-    editor: Vec<Band> = []
+    editor: Vec<headset.Band> = []
     selected_band: u64 = 0
     node: Option<NodePreview> = .None
-    history: Vec<Vec<Band>> = []
-    last_anc: u8 = 4
+    history: Vec<Vec<headset.Band>> = []
+    last_anc: headset.Anc = .Adaptive
     has_settings: bool = false
     dispatch: Dispatch = Dispatch {}
     quit: bool = false
 }
 
-priv fn update(mut d: Desktop, msg: Msg) needs { Worker, Frame, Media } {
+priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.Media } {
     match msg {
         .Quit => d.quit = true
-        .Settings => if d.has_settings { Worker.settings() }
+        .Settings => if d.has_settings { host.Worker.settings() }
         .Preview(rail, n) => d.preview = .Some(Preview { rail, value: n })
         .Cancel => { d.preview = .None; d.node = .None }
         .Set(rail, n) => apply_slider(mut d, rail, n)
-        .Mute(rev, mute) => Media.change(rev, if mute { 101 } else { 102 })
+        .Mute(rev, mute) => host.Media.change(rev, if mute { 101 } else { 102 })
         .OpenEQ => if d.status.editable && d.dispatch.waiting.is_empty() && (d.dispatch.active is .None || d.dispatch.active is .Some(.Battery)) {
-            d.editor = if d.status.bands.len() == 8 { d.status.bands.clone() } else { flat_curve() }
+            d.editor = if d.status.bands.len() == 8 { d.status.bands.clone() } else { headset.flat_curve() }
             d.selected_band = 4
             d.history = []
             d.node = .None
             d.preview = .None
         }
         .Back => if !applying(d.dispatch) { close_editor(mut d) }
-        .Flat => if d.editor.len() == 8 && !applying(d.dispatch) { replace_curve(mut d, flat_curve()) }
+        .Flat => if d.editor.len() == 8 && !applying(d.dispatch) { replace_curve(mut d, headset.flat_curve()) }
         .Undo => undo_curve(mut d)
         .Node(i, band, done) => move_node(mut d, i, band, done)
         .Select(i) => if i < d.editor.len() { d.selected_band = i }
-        .Window(value) => Frame.action(value)
+        .Window(value) => host.Frame.action(value)
         .TrackChanged => refresh_track(mut d.track)
-        .Playback(stamp, op) => Media.command(stamp, op)
+        .Playback(stamp, op) => host.Media.command(stamp, op)
         .Click(action) => start(mut d, action)
         .Check => start(mut d, .Battery)
         .Poll => poll(mut d)
@@ -71,16 +64,17 @@ priv fn shell(d: Desktop, mut sh: ui.app.Shell<u64, Msg>) {
     else { sh.every("battery", std.time.millis(15000), .Check) }
 }
 
-priv fn desktop() -> u8 needs { ui.WindowHost, Worker, Frame, Media } {
-    Media.start()
+priv fn desktop() -> u8 needs { ui.WindowHost, host.Worker, host.Frame, host.Media } {
+    host.Media.start()
     let runner = ui.app.Runner.open<u64, Msg>()
     defer runner.close()
-    let state = Desktop { has_settings: Worker.has_settings() == 1 }
+    let state = Desktop { has_settings: host.Worker.has_settings() == 1 }
     start(mut state, .Read)
     while !state.quit && runner.next(mut state, shell,
-        { _id, d, mut v => window(d, mut v, Frame.titlebar() == 1) },
+        { _id, d, mut v => window(d, mut v, host.Frame.titlebar() == 1) },
         { mut d, move msg, mut _cmds => update(mut d, msg) }) {
         if runner.open_error_count() > 0 { return 2 }
+        refresh_image(mut state.track, runner.window_handle(1))
     }
     if runner.open_error_count() > 0 { 2 } else { 0 }
 }

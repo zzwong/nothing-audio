@@ -2,13 +2,13 @@ namespace nothing
 
 /// A click is bound to the target and draft that were on screen at submission.
 priv struct Job {
-    action: Action
+    action: headset.Action
     target: u32
     payload: str
 }
 
 priv struct Dispatch {
-    active: Option<Action> = .None
+    active: Option<headset.Action> = .None
     waiting: Vec<Job> = []
 }
 
@@ -32,7 +32,7 @@ priv fn take_job(mut q: Dispatch) -> Option<Job> {
     .Some(move job)
 }
 
-priv fn reset_dispatch(mut d: Desktop, move status: Status) {
+priv fn reset_dispatch(mut d: Desktop, move status: headset.Status) {
     // Failure or disconnection invalidates queued writes. Never replay them.
     d.dispatch = Dispatch {}
     d.target = 0
@@ -40,65 +40,63 @@ priv fn reset_dispatch(mut d: Desktop, move status: Status) {
     close_editor(mut d)
 }
 
-priv fn dispatch_next(mut d: Desktop) needs { Worker } {
+priv fn dispatch_next(mut d: Desktop) needs { host.Worker } {
     let .Some(job) = take_job(mut d.dispatch) else { return }
-    if job.target != 0 && job.target != d.target {
-        reset_dispatch(mut d, Status { error: "The connected device changed. Refresh before editing." })
+    if !(job.action is .Read | .Battery) && (job.target == 0 || job.target != d.target) {
+        reset_dispatch(mut d, headset.Status { error: .Some(.Changed) })
         return
     }
-    if Worker.start(command(job.action), job.payload, job.target) != 1 {
-        reset_dispatch(mut d, Status { error: "Could not start the headphone service." })
+    if host.Worker.start(command(job.action), job.payload, job.target) != 1 {
+        reset_dispatch(mut d, headset.Status { error: .Some(.Start) })
     }
 }
 
-priv fn start(mut d: Desktop, action: Action) needs { Worker } {
+priv fn start(mut d: Desktop, action: headset.Action) needs { host.Worker } {
     let payload = if action == .Apply {
-        if !valid_curve(d.editor) || !d.status.editable || applying(d.dispatch) { return }
-        std.json.encode(CurveChange { before: d.status.bands.clone(), after: d.editor.clone() })
+        if !headset.valid_curve(d.editor) || !d.status.editable || applying(d.dispatch) { return }
+        std.json.encode(headset.CurveChange { before: d.status.bands.clone(), after: d.editor.clone() })
     } else { argument(action) }
     let target = if action is .Read | .Battery { 0u32 } else { d.target }
     enqueue(mut d.dispatch, Job { action, target, payload: move payload })
     dispatch_next(mut d)
 }
 
-priv fn finish_job(mut d: Desktop, move reply: WorkerReply) needs { Worker } {
+priv fn finish_job(mut d: Desktop, move reply: WorkerReply) {
     let .Some(action) = d.dispatch.active else { return }
     d.dispatch.active = .None
     let next = move reply.status
-    if !next.connected || next.error != "" {
+    if !next.connected || next.error is .Some(_) {
         reset_dispatch(mut d, move next)
         return
     }
     if action == .Battery {
         if !d.status.connected || reply.target != d.target {
-            reset_dispatch(mut d, Status {})
-            start(mut d, .Read)
+            reset_dispatch(mut d, headset.Status {})
+            enqueue(mut d.dispatch, Job { action: .Read, target: 0, payload: "" })
             return
         }
         d.status.battery = next.battery
     } else {
         d.target = reply.target
         d.status = move next
-        d.last_anc = if product(d.status.model).noise == .Full { 4 } else { 1 }
-        for n in [1u8, 2, 3, 4] {
-            if d.status.anc == mode(n) { d.last_anc = n }
-        }
+        d.last_anc = if d.status.profile() is .Some(p) && p.noise == .Full { .Adaptive } else { .High }
+        if d.status.anc is .Some(n) && !(n is .Off | .Transparency) { d.last_anc = n }
         close_editor(mut d)
     }
-    dispatch_next(mut d)
 }
 
-priv fn poll(mut d: Desktop) needs { Worker } {
+priv fn poll(mut d: Desktop) needs { host.Worker } {
     if d.dispatch.active is .None { return }
     let data = std.bytes.Bytes.zeroed(2048)
-    let n = Worker.result(mut data.slice_mut(0, 2048))
+    let n = host.Worker.result(mut data.slice_mut(0, 2048))
     if n == 0 { return }
     if n > 0 {
         let line = std.text.from_utf8_lossy(data.view_range(0, n.to_u64()))
         if (try std.json.decode<WorkerReply>(line)) is .Ok(reply) {
             finish_job(mut d, move reply)
+            dispatch_next(mut d)
             return
         }
     }
-    reset_dispatch(mut d, Status { error: "No reply. Refresh to try again." })
+    reset_dispatch(mut d, headset.Status { error: .Some(.Reply) })
 }

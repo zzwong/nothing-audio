@@ -1,10 +1,10 @@
 namespace nothing
 
-fn dial_point(x: f32, r: f32, angle: f32) -> ui.canvas.Pt {
+priv fn dial_point(x: f32, r: f32, angle: f32) -> ui.canvas.Pt {
     ui.canvas.Pt.new(x + r*std.f32.cos(angle), x + r*std.f32.sin(angle))
 }
 
-fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
+priv fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
     let mid = size * 0.5
     let center = ui.canvas.Pt.new(mid, mid)
     let begin: f32 = 2.3561945
@@ -31,7 +31,7 @@ fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
     c.line(dial_point(mid, radius*0.59, angle), dial_point(mid, radius-7.0, angle), stroke(if muted { 0xbcbcbf } else { 0xff6759 }, 3.0))
 }
 
-fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
+priv fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
     let current = clamp(d.track.volume, 0, 100)
     let rail = Rail.Volume(d.track.output)
     let level = shown(d, rail, current)
@@ -63,19 +63,19 @@ fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
     }
 }
 
-fn paper_button(mut v: ui.View<Msg>, key: str, name: str, width: f32, msg: Msg, pressed: bool) {
+priv fn paper_button(mut v: ui.View<Msg>, key: str, name: str, width: f32, msg: Msg, pressed: bool) {
     let style = v.style(ui.Style { bg: .Some(ink(if pressed { 0x222226 } else { 0xd4d3cc })),
         hover_bg: .Some(ink(if pressed { 0x39393c } else { 0xc7c6c0 })),
         color: .Some(ink(if pressed { TEXT } else { 0x202024 })), ..button_style(false, 30.0) })
     v.button_box(key, name, .Fixed(width), .Fixed(30.0), style, msg)
 }
 
-fn mute_button(mut v: ui.View<Msg>, t: Track) {
+priv fn mute_button(mut v: ui.View<Msg>, t: Track) {
     let muted = t.muted == 1
     paper_button(mut v, "mute", if muted { "Unmute" } else { "Mute" }, 76.0, .Mute(t.output, !muted), muted)
 }
 
-fn connection(mut v: ui.View<Msg>, d: Desktop) {
+priv fn connection(mut v: ui.View<Msg>, d: Desktop) {
     let busy = d.dispatch.active is .Some(op) && op != .Battery
     let text = if busy { "SYNCING" } else if d.status.connected { "CONNECTED" } else { "OFFLINE" }
     let dot = v.style(ui.Style { bg: .Some(ink(if d.status.connected { 0xe53c2e } else { 0x979797 })), radius: 5.0 })
@@ -87,7 +87,7 @@ fn connection(mut v: ui.View<Msg>, d: Desktop) {
     }
 }
 
-fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+priv fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let narrow = width < 600.0
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
     let button = v.style(ui.Style { bg: .Some(ink(0x19191b)), hover_bg: .Some(ink(0x353538)), ..button_style(false, 38.0) })
@@ -96,9 +96,9 @@ fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
         v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
         label(mut v, "Nothing Audio", 26.0, 0x19191b, ui.FACE_SEMIBOLD)
         let message = if reading { "Checking connection…" }
-            else if d.status.error == DISCONNECTED && narrow { "Connect in Bluetooth settings." }
-            else if d.status.error == DISCONNECTED { "Connect a Nothing or CMF audio device in Bluetooth settings." }
-            else { d.status.error.clone() }
+            else if d.status.error == .Some(.Disconnected) && narrow { "Connect in Bluetooth settings." }
+            else if d.status.error == .Some(.Disconnected) { "Connect a Nothing or CMF audio device in Bluetooth settings." }
+            else { error_text(d.status) }
         label(mut v, message, 13.0, 0x48484a, ui.FACE_REGULAR)
         v.row("connect", ui.Box { align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
             if d.has_settings { v.button_box("settings", "Bluetooth settings", .Fixed(152.0), .Fixed(38.0), button, .Settings) }
@@ -107,7 +107,7 @@ fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     }
 }
 
-fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
+priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
     let s = d.status
     let t = d.track
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
@@ -123,18 +123,18 @@ fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
                 v.space()
                 label(mut v, parts_label(s), 12.0, 0x212123, ui.FACE_MONO)
                 v.space()
-            } else if s.battery >= 0 {
+            } else if s.battery is .Some(level) {
                 label(mut v, "Battery", 13.0, 0x46464a, ui.FACE_MEDIUM)
                 v.space()
                 for i in 0..20 {
-                    v.rect("cell$i", ui.Box { w: .Fixed(3.5), h: .Fixed(12.0), style: if s.battery > i.to_i32()*5 { lit } else { dim } })
+                    v.rect("cell$i", ui.Box { w: .Fixed(3.5), h: .Fixed(12.0), style: if level.to_i32() > i.to_i32()*5 { lit } else { dim } })
                 }
                 v.space()
                 label(mut v, part(s.battery, s.charging, 6), 13.0, 0x212123, ui.FACE_MONO)
             } else { label(mut v, "Battery unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
         }
         rule(mut v, "line", 0xc8c7c1)
-        if t.volume >= 0 && s.name != "" {
+        if t.volume >= 0 && s.profile() is .Some(_) {
             let over = v.hover_within(v.scope_id().child("dial-controls").child("volume-knob"))
             label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "VOLUME  /  DRAG UP OR DOWN" } else { "VOLUME" }, 12.0, 0x464649, ui.FACE_MONO)
             v.row("dial-controls", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
@@ -146,14 +146,14 @@ fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
         } else { label(mut v, "Audio output unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
         rule(mut v, "bottom", 0xc8c7c1)
         v.row("device-footer", ui.Box { align: .Center }) { mut v =>
-            if s.firmware != "" { label(mut v, "Firmware ${s.firmware}", 12.0, 0x525255, ui.FACE_REGULAR) }
+            if s.firmware is .Some(version) { label(mut v, "Firmware $version", 12.0, 0x525255, ui.FACE_REGULAR) }
             v.space()
             if d.editor.len() == 0 { paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false) }
         }
     }
 }
 
-fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+priv fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 16.0 })
     v.row("equipment", ui.Box { style: paper, pad: ui.Insets.all(14.0), gap: 12.0, align: .Center }) { mut v =>
         if width >= 560.0 { device_art(mut v, d.status) }
@@ -162,10 +162,10 @@ fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
             let name = device_title(d.status)
             label(mut v, name, if width < 400.0 || name.len() > 17 { 16.0 } else { 21.0 }, 0x171719, ui.FACE_SEMIBOLD)
             if has_batteries(d.status) { label(mut v, parts_label(d.status), 11.0, 0x424247, ui.FACE_MONO) }
-            else if d.status.battery >= 0 { label(mut v, "Battery ${d.status.battery}%", 13.0, 0x424247, ui.FACE_MEDIUM) }
+            else if d.status.battery is .Some(level) { label(mut v, "Battery $level%", 13.0, 0x424247, ui.FACE_MEDIUM) }
             paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false)
         }
-        if d.track.volume >= 0 && d.status.name != "" {
+        if d.track.volume >= 0 && d.status.profile() is .Some(_) {
             v.col("output", ui.Box { w: .Fixed(90.0), align: .Center }) { mut v =>
                 label(mut v, "Volume", 12.0, 0x363639, ui.FACE_MEDIUM)
                 volume_dial(mut v, d, 86.0)

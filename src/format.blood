@@ -1,0 +1,90 @@
+namespace nothing
+
+priv fn command(a: headset.Action) -> str {
+    match a {
+        .Read => "status", .Battery => "battery", .Apply => "apply-curve", .Bypass => "bypass-curve",
+        .Wear(_) => "wear", .Anc(_) => "anc", .Preset(_) | .Listening(_) => "eq",
+        .Spatial(_) => "spatial", .Latency(_) => "latency", .Dual(_) => "dual"
+    }
+}
+
+priv fn argument(a: headset.Action) -> str {
+    match a {
+        .Wear(v) | .Latency(v) | .Dual(v) => if v { "on" } else { "off" }
+        .Anc(v) => match v {
+            .High => "high", .Mid => "mid", .Low => "low", .Adaptive => "adaptive", .Off => "off", .Transparency => "transparency"
+        }
+        .Preset(v) => match v { .Balanced => "balanced", .Voice => "voice", .Treble => "treble", .Bass => "bass" }
+        .Listening(v) => match v { .Rock => "rock", .Electronic => "electronic", .Pop => "pop", .Vocals => "vocals", .Classical => "classical" }
+        .Spatial(v) => match v { .Off => "off", .Fixed => "fixed", .Tracking => "tracking", .Concert => "concert", .Theatre => "theatre" }
+        .Read | .Battery | .Apply | .Bypass => ""
+    }
+}
+
+priv fn eq_name(eq: Option<headset.Equalizer>) -> str {
+    match eq {
+        .Some(.Standard(v)) => argument(.Preset(v))
+        .Some(.Listening(v)) => argument(.Listening(v))
+        .Some(.Custom) => "custom", .Some(.Advanced) => "advanced", .Some(.Dirac) => "dirac", .None => "unknown"
+    }
+}
+
+priv fn switch_name(value: Option<bool>) -> str {
+    match value { .Some(true) => "on", .Some(false) => "off", .None => "unknown" }
+}
+
+priv fn part(value: Option<u8>, charging: u8, id: u8) -> str {
+    let .Some(level) = value else { return "—" }
+    if (charging & (1u8 << id)) != 0 { "$level%+" } else { "$level%" }
+}
+
+priv fn error_text(s: headset.Status) -> str {
+    let .Some(error) = s.error else { return "" }
+    match error {
+        .Disconnected => "Connect a Nothing or CMF audio device in Bluetooth settings."
+        .Multiple => "Connect only one Nothing or CMF audio device."
+        .Bluetooth => "Bluetooth service unavailable."
+        .Changed => "The connected device changed. Refresh before editing."
+        .Busy => "Controls busy or session bus unavailable."
+        .Profile => "BlueZ refused the control profile."
+        .Connect => "Could not open controls. Close other headphone apps."
+        .ModelTimeout => "No model reply. Refresh to try again."
+        .UnknownModel => "Unrecognized model. Controls disabled."
+        .Unsupported => {
+            let .Some(p) = s.profile() else { return "Unrecognized model. Controls disabled." }
+            let id = s.model.clone() ?? ""
+            "This control is not supported on ${p.name} ($id)."
+        }
+        .NoSettings => "No settings reply. Refresh to try again."
+        .Apply => "EQ not confirmed. Refresh before trying again."
+        .Bypass => "Could not disable advanced EQ. Refresh to check."
+        .Equalizer => "EQ change not confirmed."
+        .NotConfirmed => "Change not confirmed. Refresh to check."
+        .Start => "Could not start the headphone service."
+        .Reply => "No reply. Refresh to try again."
+    }
+}
+
+/// Stable public schema, independent of the private typed worker message.
+@derive(std.Json)
+priv struct Report {
+    connected: bool, battery: i32, model: str, name: str,
+    left: i32, right: i32, case_battery: i32, charging: u8,
+    wear: str, anc: str, eq: str, spatial: str, latency: str, dual: str,
+    firmware: str, bands: Vec<headset.Band>, editable: bool, error: str
+}
+
+priv fn percent(value: Option<u8>) -> i32 { if value is .Some(n) { n.to_i32() } else { -1 } }
+
+priv fn report(move s: headset.Status) -> Report {
+    let name = if s.profile() is .Some(p) && s.error != .Some(.UnknownModel) { p.name.clone() } else { "" }
+    let error = error_text(s)
+    Report {
+        connected: s.connected, battery: percent(s.battery), model: (move s.model) ?? "", name: move name,
+        left: percent(s.left), right: percent(s.right), case_battery: percent(s.case_battery), charging: s.charging,
+        wear: switch_name(s.wear), anc: if s.anc is .Some(v) { argument(.Anc(v)) } else { "unknown" },
+        eq: eq_name(s.eq), spatial: if s.spatial is .Some(v) { argument(.Spatial(v)) } else { "unknown" },
+        latency: switch_name(s.latency), dual: switch_name(s.dual), firmware: (move s.firmware) ?? "",
+        bands: move s.bands, editable: s.editable, error: move error
+    }
+}

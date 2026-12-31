@@ -1,0 +1,11 @@
+Package {
+    name: "nothing-audio"
+    entry: "nothing.main"
+    caps: [.Env, .Stdio, .Process]
+    deps: [
+        Dep { name: "headset" }
+        Dep { name: "linux-host", allow_ffi: true }
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+    ]
+}

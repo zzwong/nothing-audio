@@ -1,0 +1,8 @@
+Workspace {
+    toolchain: "0.0.22"
+    members: [
+        "src", "libs/headset", "libs/linux-host",
+        "pkg/abi", "pkg/verify", "pkg/ui", "pkg/ui/app", "pkg/ui/authority",
+        "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens"
+    ]
+}

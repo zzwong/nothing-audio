@@ -1,18 +1,18 @@
 namespace nothing
 
-fn device_title(s: Status) -> str {
-    if s.name == "" { return "Nothing Audio" }
-    if s.model == "B192" { return "Headphone (1) Pro" }
-    s.name.clone()
+priv fn device_title(s: headset.Status) -> str {
+    let .Some(p) = s.profile() else { return "Nothing Audio" }
+    if s.model == .Some("B192") { return "Headphone (1) Pro" }
+    p.name.clone()
 }
 
-fn parts_label(s: Status) -> str {
+priv fn parts_label(s: headset.Status) -> str {
     "L ${part(s.left,s.charging,2)}   R ${part(s.right,s.charging,3)}   Case ${part(s.case_battery,s.charging,4)}"
 }
 
-fn has_batteries(s: Status) -> bool { s.left >= 0 || s.right >= 0 || s.case_battery >= 0 }
+priv fn has_batteries(s: headset.Status) -> bool { s.left is .Some(_) || s.right is .Some(_) || s.case_battery is .Some(_) }
 
-fn paired_buds(mut c: ui.canvas.Ctx, shape: Shape) {
+priv fn paired_buds(mut c: ui.canvas.Ctx, shape: headset.Shape) {
     let cmf = shape == .Buds
     let color: u32 = if cmf { 0xf96927 } else { 0x222327 }
     for side in [-1.0f32, 1.0f32] {
@@ -42,7 +42,7 @@ fn paired_buds(mut c: ui.canvas.Ctx, shape: Shape) {
     }
 }
 
-fn open_buds(mut c: ui.canvas.Ctx, clip: bool) {
+priv fn open_buds(mut c: ui.canvas.Ctx, clip: bool) {
     for side in [-1.0f32, 1.0f32] {
         let x = 83.0 + side*40.0
         let r = if clip { 18.0f32 } else { 26.0f32 }
@@ -57,7 +57,7 @@ fn open_buds(mut c: ui.canvas.Ctx, clip: bool) {
     }
 }
 
-fn neckband(mut c: ui.canvas.Ctx) {
+priv fn neckband(mut c: ui.canvas.Ctx) {
     c.arc(ui.canvas.Pt.new(83.0, 61.0), 46.0, 3.14, 6.29, stroke(0x232427, 10.0))
     for sign in [-1.0f32, 1.0f32] {
         let x = 83.0 + sign*46.0
@@ -68,18 +68,15 @@ fn neckband(mut c: ui.canvas.Ctx) {
     }
 }
 
-fn device_art(mut v: ui.View<Msg>, s: Status) {
-    let p = product(s.model)
+priv fn device_art(mut v: ui.View<Msg>, s: headset.Status) {
     v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, time =>
-        if p.name == "" {
-            mode_symbol(mut c, .Anc(7), 83.0, true)
-        } else {
+        if s.profile() is .Some(p) {
             match p.shape {
                 .Headset => headphones(mut c, time)
                 .Neckband => neckband(mut c)
                 .Open | .Clip => open_buds(mut c, p.shape == .Clip)
                 _ => paired_buds(mut c, p.shape)
             }
-        }
+        } else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
     }
 }

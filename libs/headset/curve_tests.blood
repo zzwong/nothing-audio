@@ -1,0 +1,40 @@
+namespace headset
+
+test "eight peaking bands encode in profile zero, little endian" {
+    let b = flat_curve()
+    b[0].half_db = -5
+    b[7].q10 = 37
+    let packet = encode_curve(b)
+    let bytes = packet.view_of()
+    assert bytes.len() == 110 && bytes[0] == 0 && bytes[1] == 8 && bytes[6] == 1
+    assert bytes[7] == 0 && bytes[8] == 0 && bytes[9] == 0x20 && bytes[10] == 0xc0
+    assert read_float(bytes, 11) == 40.0
+    assert decode_curve(bytes) is .Some(roundtrip) && b == roundtrip
+}
+
+test "unrepresentable curves are never replaced" {
+    assert decode_curve([0u8, 0, 0, 0, 0, 0]) is .Some(empty) && empty.len() == 0
+    assert decode_curve([0u8, 8, 0, 0, 0, 0]) is .None
+    let b = flat_curve()
+    let data = encode_curve(b)
+    data.put_u32_le(7, 0x7fc00000)
+    assert decode_curve(data) is .None
+    data.put_u32_le(7, 0)
+    data.put_u32_le(11, 100.0f32.to_bits())
+    assert decode_curve(data) is .None
+    b[0].half_db = 13
+    assert !valid_curve(b)
+    b[0].half_db = 0
+    b[0].q10 = 0
+    assert !valid_curve(b)
+}
+
+test "response and headroom are computed from the staged curve" {
+    let bands = flat_curve()
+    assert response(bands, 1000.0) == 0.0 && trim_db(bands) == 0.0
+    bands[4].half_db = 9
+    assert (response(bands, 1000.0) - 4.5).abs() < 0.001
+    bands[3].half_db = 12
+    bands[3].q10 = 1
+    assert trim_db(bands) < -1.0
+}

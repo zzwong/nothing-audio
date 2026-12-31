@@ -58,5 +58,5 @@ assert run('B171', 'eq', 'bass', writes=1)['eq'] == 'bass'
 assert run('B181', 'anc', 'low', writes=1)['anc'] == 'low'
 for state in ['unpaired', 'foreign']:
     assert not run('B170', 'status', failure=True, scenario=state)['connected']
-assert 'changed' in run('B170', '--window', '12', 'anc', 'low', failure=True)['error']
+assert run('B170', '--window', '12', 'anc', 'low', failure=True)['error'] == 'Changed'
 print('ok unsupported actions, legacy framing, model-specific writes, target changes')

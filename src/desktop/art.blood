@@ -1,15 +1,15 @@
 namespace nothing
 
-fn stroke(rgb: u32, width: f32) -> ui.canvas.StrokeStyle {
+priv fn stroke(rgb: u32, width: f32) -> ui.canvas.StrokeStyle {
     ui.canvas.StrokeStyle { ink: ink(rgb), width, caps: ui.CAP_ROUND }
 }
 
-fn line(mut c: ui.canvas.Ctx, x: f32, y: f32, x2: f32, y2: f32, width: f32, rgb: u32) {
+priv fn line(mut c: ui.canvas.Ctx, x: f32, y: f32, x2: f32, y2: f32, width: f32, rgb: u32) {
     c.line(ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(x2, y2), stroke(rgb, width))
 }
 
 // Front elevation. Draw the cushions separately from the telescoping metal rails.
-fn headphones(mut c: ui.canvas.Ctx, t: ui.Time) {
+priv fn headphones(mut c: ui.canvas.Ctx, t: ui.Time) {
     let center = ui.canvas.Pt.new(83.0, 77.0)
     // Leave room in the canvas stroke budget for both ear cups.
     for i in 0..15 {
@@ -42,13 +42,13 @@ fn headphones(mut c: ui.canvas.Ctx, t: ui.Time) {
     line(mut c, 145.0, 91.0, 144.0, 95.0, 4.0, 0xe74131)
 }
 
-fn mode_symbol(mut c: ui.canvas.Ctx, a: Action, mid: f32, active: bool) {
+priv fn mode_symbol(mut c: ui.canvas.Ctx, a: headset.Action, mid: f32, active: bool) {
     let color = if active { ACCENT } else { 0xbcbcc3 }
     if a is .Anc(m) {
         let wave = [4.0f32, 8.0, 12.0, 6.0, 3.0, 7.0, 11.0, 5.0, 3.0]
         for i in 0..17 {
             let n = if i > 8 { 16-i } else { i }
-            let h = if m == 5 { 0.6 } else if m == 7 { wave[8-n] } else if n > 3 { 0.6 } else { wave[n] }
+            let h = if m == .Off { 0.6 } else if m == .Transparency { wave[8-n] } else if n > 3 { 0.6 } else { wave[n] }
             let x = mid + (i.to_f32() - 8.0) * (if mid < 48.0 { 3.0 } else { 4.0 })
             line(mut c, x, 23.0-h, x, 23.0+h, 2.3, color)
         }
@@ -58,17 +58,17 @@ fn mode_symbol(mut c: ui.canvas.Ctx, a: Action, mid: f32, active: bool) {
             let t = i.to_f32()/12.0
             let x = mid + span*(2.0*t-1.0)
             let level = match p {
-                3 => 6.0 + 16.0*(1.0-t)*(1.0-t)
-                2 => 6.0 + 16.0*t*t
-                1 => 6.0 + 16.0*std.f32.pow(std.f32.sin(t*3.14159), 3.0)
-                _ => 13.0
+                .Bass => 6.0 + 16.0*(1.0-t)*(1.0-t)
+                .Treble => 6.0 + 16.0*t*t
+                .Voice => 6.0 + 16.0*std.f32.pow(std.f32.sin(t*3.14159), 3.0)
+                .Balanced => 13.0
             }
             line(mut c, x, 34.0, x, 34.0-level, 2.5, color)
         }
     }
 }
 
-fn device_icon(mut c: ui.canvas.Ctx, action: Action) {
+priv fn device_icon(mut c: ui.canvas.Ctx, action: headset.Action) {
     let grey: u32 = 0xb8b8bf
     let center = ui.canvas.Pt.new(12.0, 12.0)
     match action {

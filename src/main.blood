@@ -1,0 +1,86 @@
+namespace nothing
+
+priv const USAGE: str = "nothing-audio [desktop | status | battery | wear on|off | anc high|mid|low|adaptive|off|transparency | eq balanced|bass|treble|voice|rock|electronic|pop|vocals|classical | spatial off|fixed|tracking|concert|theatre | latency on|off | dual on|off] [--json]"
+
+priv const SETTINGS: [headset.Action; 26] = [
+    .Wear(false), .Wear(true), .Anc(.High), .Anc(.Mid), .Anc(.Low), .Anc(.Adaptive), .Anc(.Off), .Anc(.Transparency),
+    .Preset(.Balanced), .Preset(.Voice), .Preset(.Treble), .Preset(.Bass),
+    .Spatial(.Off), .Spatial(.Fixed), .Spatial(.Tracking), .Spatial(.Concert), .Spatial(.Theatre),
+    .Listening(.Rock), .Listening(.Electronic), .Listening(.Pop), .Listening(.Vocals), .Listening(.Classical),
+    .Latency(false), .Latency(true), .Dual(false), .Dual(true)
+]
+
+priv fn parse(args: Vec<str>, n: u64) -> Option<headset.Action> {
+    if n == 1 && args[0] == "status" { return .Some(.Read) }
+    if n == 2 && args[0] == "apply-curve" && args[1].len() < 1536 { return .Some(.Apply) }
+    if n == 1 && args[0] == "bypass-curve" { return .Some(.Bypass) }
+    if n == 1 && args[0] == "battery" { return .Some(.Battery) }
+    if n != 2 { return .None }
+    for action in SETTINGS {
+        if command(action) == args[0] && argument(action) == args[1] { return .Some(action) }
+    }
+    .None
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, host.Radio, host.Worker, host.Frame, host.Media, ui.WindowHost } {
+        let args = std.os.args()
+        if args.len() == 0 || (args.len() == 1 && args[0] == "desktop") { return desktop() }
+        if args.len() == 1 && args[0] == "--help" {
+            std.sys.Stdio.write_out("$USAGE\n")?
+            return 0
+        }
+        let window = args.len() >= 4 && args[0] == "--window"
+        let expected: u32 = 0
+        if window {
+            let value = std.num.parse_u64(args[1]) ?? return 2
+            if value > 4294967295 { return 2 }
+            expected = value.to_u32()
+            let rest: Vec<str> = []
+            for i in 2..args.len() { rest.push(args[i].clone()) }
+            args = move rest
+        }
+        let n = args.len()
+        let json = n > 0 && args[n - 1] == "--json"
+        if json { n -= 1 }
+        let .Some(action) = parse(args, n) else {
+            std.sys.Stdio.eprintln(USAGE)
+            return 2
+        }
+        let s = transaction(action, if action == .Apply { args[1].clone() } else { "" }, expected)
+        let exit: u8 = if s.error is .None { 0 } else { 1 }
+        if window {
+            let reply = WorkerReply { target: if s.connected { host.Radio.target() } else { 0 }, status: move s }
+            std.sys.Stdio.write_out("${std.json.encode(reply)}\n")?
+            return exit
+        }
+        let left = part(s.left, s.charging, 2)
+        let right = part(s.right, s.charging, 3)
+        let case_level = part(s.case_battery, s.charging, 4)
+        let output = report(move s)
+        if json { std.sys.Stdio.write_out("${std.json.encode(output)}\n")? }
+        else { print_report(output, action, left, right, case_level)? }
+        exit
+    }
+}
+
+priv fn print_report(s: Report, action: headset.Action, left: str, right: str, case_level: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if s.connected {
+        let pct = if s.battery < 0 { "unknown" } else { "${s.battery}%" }
+        let title = if s.name == "" { "Bluetooth audio" } else { "${s.name} (${s.model})" }
+        std.sys.Stdio.write_out("$title  ·  $pct\n")?
+        if s.left >= 0 || s.right >= 0 || s.case_battery >= 0 {
+            std.sys.Stdio.write_out("Left $left  Right $right  Case $case_level\n")?
+        }
+        if action != .Battery {
+            if s.anc != "unknown" { std.sys.Stdio.write_out("Noise control: ${s.anc}\n")? }
+            if s.eq != "unknown" { std.sys.Stdio.write_out("EQ: ${s.eq}\n")? }
+            if s.spatial != "unknown" { std.sys.Stdio.write_out("Spatial audio: ${s.spatial}\n")? }
+            if s.wear != "unknown" { std.sys.Stdio.write_out("Wear detection: ${s.wear}\n")? }
+            if s.latency != "unknown" { std.sys.Stdio.write_out("Low latency: ${s.latency}\n")? }
+            if s.dual != "unknown" { std.sys.Stdio.write_out("Dual connection: ${s.dual}\n")? }
+            if s.firmware != "" { std.sys.Stdio.write_out("Firmware: ${s.firmware}\n")? }
+        }
+    }
+    if s.error != "" { std.sys.Stdio.eprintln(s.error) }
+}

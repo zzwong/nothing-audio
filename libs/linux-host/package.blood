@@ -1,0 +1,14 @@
+Package {
+    name: "linux-host"
+    caps: []
+    ffi: Ffi {
+        symbols: ["nb_*"]
+        linux: Link {
+            c_sources: [
+                "native/bluez.c", "native/worker.c", "native/media.c",
+                "native/cover.c", "native/jobs.c", "native/output.c"
+            ]
+            libs: ["systemd"]
+        }
+    }
+}

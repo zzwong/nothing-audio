@@ -1,0 +1,21 @@
+namespace nothing
+
+test "desktop actions round trip through CLI" {
+    for a in SETTINGS {
+        assert parse([command(a), argument(a)], 2) == .Some(a)
+    }
+}
+
+test "missing and zero values remain distinct in public JSON" {
+    let s = report(headset.Status { battery: .Some(0), wear: .Some(false), eq: .Some(.Advanced) })
+    assert s.battery == 0 && s.left == -1 && s.case_battery == -1
+    assert s.wear == "off" && s.dual == "unknown" && s.eq == "advanced"
+    assert s.model == "" && s.error == ""
+}
+
+test "only supported settings parse" {
+    assert parse(["wear", "on"], 2) == .Some(.Wear(true))
+    assert parse(["anc", "off"], 2) == .Some(.Anc(.Off))
+    assert parse(["wear", "toggle"], 2) is .None
+    assert parse(["anc", "unknown"], 2) is .None
+}

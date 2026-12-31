@@ -1,10 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./build.sh test app/protocol_tests.blood app/curve_tests.blood app/models_tests.blood app/dispatch_tests.blood --release
+./bootstrap.sh
+blood check
+blood lint src/*.blood src/*/*.blood libs/*/*.blood
+blood test --release
 ./build.sh
-(cd .build && blood check nothing.main && blood lint app/*.blood)
-cc -Wall -Wextra -Werror -fsyntax-only native/*.c
+cc -Wall -Wextra -Werror -fsyntax-only libs/linux-host/native/*.c
 check() {
     local scenario=$1 writes=$2 expected=$3 filter=$4 result rc=0
     shift 4

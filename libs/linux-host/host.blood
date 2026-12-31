@@ -1,0 +1,38 @@
+namespace host
+
+/// Linux serial transport; frame validation and product policy live in headset.
+pub extern service Radio {
+    fn discover() -> i32 = "nb_discover"
+    fn target() -> u32 = "nb_target"
+    fn legacy() -> i32 = "nb_legacy"
+    fn open() -> i32 = "nb_open"
+    fn close() = "nb_close"
+    fn send(data: [u8]) -> i32 = "nb_send"
+    fn receive(mut data: [u8]) -> i32 = "nb_receive"
+}
+
+/// The CLI child and the optional system settings launcher.
+pub extern service Worker {
+    fn start(command: [u8], value: [u8], expected: u32) -> i32 = "nb_start"
+    fn result(mut data: [u8]) -> i32 = "nb_result"
+    fn has_settings() -> i32 = "nb_has_settings"
+    fn settings() = "nb_settings"
+}
+
+/// The Wayland callbacks are compiled into the patched UI host.
+pub extern service Frame {
+    fn titlebar() -> i32 = "nb_titlebar"
+    fn action(value: i32) = "nb_window_action"
+}
+
+/// MPRIS and output workers publish snapshots, never UI callbacks.
+pub extern service Media {
+    fn start() = "nb_media_start"
+    fn snapshot(mut title: [u8], mut artist: [u8], mut position: i64, mut length: i64) -> u32 = "nb_media_snapshot"
+    fn output(mut volume: i32, mut muted: i32, mut codec: [u8]) -> u32 = "nb_output_snapshot"
+    fn change(revision: u32, value: i32) = "nb_output_change"
+    fn seek(stamp: u32, position: i64) = "nb_seek"
+    fn revision() -> u32 = "nb_cover_revision"
+    fn cover(revision: u32, mut pixels: [u8]) -> i32 = "nb_cover_copy"
+    fn command(stamp: u32, op: u32) = "nb_media_command"
+}

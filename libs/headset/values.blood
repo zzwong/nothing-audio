@@ -1,0 +1,22 @@
+namespace headset
+
+@derive(Copy, Eq, std.Json)
+pub enum Anc { High, Mid, Low, Adaptive, Off, Transparency }
+
+@derive(Copy, Eq, std.Json)
+pub enum Spatial { Off, Fixed, Tracking, Concert, Theatre }
+
+@derive(Copy, Eq, std.Json)
+pub enum Preset { Balanced, Voice, Treble, Bass }
+
+@derive(Copy, Eq, std.Json)
+pub enum Genre { Rock, Electronic, Pop, Vocals, Classical }
+
+@derive(Copy, Eq, std.Json)
+pub enum Equalizer { Standard(Preset), Listening(Genre), Custom, Advanced, Dirac }
+
+@derive(Copy, Eq)
+pub enum Action {
+    Battery, Read, Apply, Bypass, Wear(bool), Anc(Anc), Preset(Preset),
+    Listening(Genre), Spatial(Spatial), Latency(bool), Dual(bool)
+}

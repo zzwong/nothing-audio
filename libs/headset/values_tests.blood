@@ -1,0 +1,6 @@
+namespace headset
+
+test "worker messages round trip domain variants" {
+    let a = Equalizer.Standard(.Voice)
+    assert std.json.decode<Equalizer>(std.json.encode(a))? == a
+}

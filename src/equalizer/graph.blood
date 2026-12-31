@@ -2,12 +2,12 @@ namespace nothing
 
 // 20 Hz–20 kHz spans exactly three decades. Keep the hit map and drawing
 // in the same coordinates, including padding for the outer handles.
-fn band_x(hz: i32, width: f32) -> f32 {
+priv fn band_x(hz: i32, width: f32) -> f32 {
     12.0 + (width-24.0) * (std.f64.ln(hz.to_f64()/20.0) / std.f64.ln(1000.0)).to_f32()
 }
-fn band_y(gain: i32) -> f32 { 108.0 - gain.to_f32()*7.5 }
+priv fn band_y(gain: i32) -> f32 { 108.0 - gain.to_f32()*7.5 }
 
-fn nearest(b: Vec<Band>, selected: u64, x: f32, y: f32, width: f32) -> Option<u64> {
+priv fn nearest(b: Vec<headset.Band>, selected: u64, x: f32, y: f32, width: f32) -> Option<u64> {
     let best = 22.0f32 * 22.0
     let hit: Option<u64> = .None
     for i in 0..b.len() {
@@ -19,15 +19,15 @@ fn nearest(b: Vec<Band>, selected: u64, x: f32, y: f32, width: f32) -> Option<u6
     hit
 }
 
-fn drag_band(bands: Vec<Band>, i: u64, dx: f32, dy: f32, width: f32) -> Band {
+priv fn drag_band(bands: Vec<headset.Band>, i: u64, dx: f32, dy: f32, width: f32) -> headset.Band {
     let b = bands[i]
     let t = ui.clamp01((band_x(b.hz, width) - 12.0 + dx) / (width-24.0))
     let hz = if dx.abs() < 2.0 { b.hz } else { std.f64.round(20.0 * std.f64.pow(1000.0, t.to_f64())).to_i32() }
-    Band { hz: clamp(hz, min_hz(bands,i), max_hz(bands,i)),
+    headset.Band { hz: clamp(hz, min_hz(bands,i), max_hz(bands,i)),
            half_db: clamp(b.half_db - std.f32.round(dy/7.5).to_i32(), -12, 12), q10: b.q10 }
 }
 
-fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<Band>, selected: u64, width: f32) {
+priv fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<headset.Band>, selected: u64, width: f32) {
     for n in 0..5 {
         let y = 18.0 + n.to_f32()*45.0
         line(mut c, 12.0, y, width-12.0, y, 1.0, if n == 2 { 0x65656b } else { 0x323237 })
@@ -39,15 +39,15 @@ fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<Band>, selected: u64, width: f32
     }
     let sx = band_x(bands[selected].hz, width)
     line(mut c, sx, 18.0, sx, 198.0, 1.0, 0x985045)
-    // Draw the combined filter response. Handles represent the individual
-    // filter gains, so nearby filters can pull the response away from a handle.
+    // Draw the combined filter headset.response. Handles represent the individual
+    // filter gains, so nearby filters can pull the headset.response away from a handle.
     let prev = ui.canvas.Pt.new(12.0, 108.0)
     let left = prev
     let shade = ui.Color.from_rgb(ACCENT, 0.27)
     let fade = ui.Color.from_rgb(ACCENT, 0.03)
     for i in 0..129 {
         let t = i.to_f64() / 128.0
-        let db = response(bands, 20.0*std.f64.pow(1000.0,t)).to_f32()
+        let db = headset.response(bands, 20.0*std.f64.pow(1000.0,t)).to_f32()
         let at = ui.canvas.Pt.new(12.0+(width-24.0)*t.to_f32(), 198.0-180.0*ui.clamp01(0.5+db/12.0))
         if i > 0 { c.line(prev, at, stroke(ACCENT, 2.5)) }
         if i > 0 && i%2 == 0 {
@@ -64,7 +64,7 @@ fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<Band>, selected: u64, width: f32
         let i = if k == 8 { selected } else { k }
         let x = band_x(bands[i].hz, width)
         let y = band_y(bands[i].half_db)
-        let curve_y = 198.0-180.0*ui.clamp01(0.5+response(bands,bands[i].hz.to_f64()).to_f32()/12.0)
+        let curve_y = 198.0-180.0*ui.clamp01(0.5+headset.response(bands,bands[i].hz.to_f64()).to_f32()/12.0)
         if (curve_y-y).abs() > 8.0 { line(mut c, x,y,x,curve_y, 1.0, 0xb45c50) }
         if i == selected { c.arc(ui.canvas.Pt.new(x,y), 12.0, 0.0, 6.28318, stroke(ACCENT, 1.5)) }
         line(mut c, x,y,x+0.1,y, 16.0, 0x111114)
@@ -73,7 +73,7 @@ fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<Band>, selected: u64, width: f32
     }
 }
 
-fn graph(mut v: ui.View<Msg>, d: Desktop, b: Vec<Band>, width: f32) {
+priv fn graph(mut v: ui.View<Msg>, d: Desktop, b: Vec<headset.Band>, width: f32) {
     let w = width - 46.0
     let bg = v.style(ui.Style { bg: .Some(ink(0x1d1d21)), radius: 12.0 })
     let scale = v.style(text_style(11.0, 0xb8b8c0, ui.FACE_MONO))

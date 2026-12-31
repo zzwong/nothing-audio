@@ -1,0 +1,52 @@
+namespace headset
+
+test "little-endian product replies distinguish revisions and reject unknowns" {
+    assert model_code([0x01u8, 0xb2]) == .Some("B201")
+    assert model_code([0x70u8, 0xb1]) == .Some("B170")
+    assert model_code([0x70u8]) is .None
+    assert product("B172") is .Some(p) && p.dual == .ReadOnly
+    assert product("B195") is .Some(p) && p.dual == .Switch
+    assert product("BFFF") is .None
+}
+
+test "part batteries are optional, unordered and independent of the aggregate" {
+    let status = Status { battery: .Some(85) }
+    read_batteries(mut status, [3u8, 4, 138, 2, 70, 3, 75])
+    assert status.left == .Some(70) && status.right == .Some(75) && status.case_battery == .Some(10)
+    assert status.charging == 16 && status.battery == .Some(85)
+    read_batteries(mut status, [1u8, 3, 100])
+    assert status.right == .Some(100) && status.left is .None && status.case_battery is .None
+    assert status.charging == 0
+    read_batteries(mut status, [2u8, 2, 50, 2, 60])
+    assert status.left is .None && status.right == .Some(100)
+    read_batteries(mut status, [2u8, 2, 50])
+    assert status.left is .None
+    read_batteries(mut status, [1u8, 6, 0x80])
+    assert status.battery == .Some(0) && status.charging == 64
+}
+
+test "firmware and model capabilities override plausible feature replies" {
+    let .Some(stick) = product("B157") else { assert false; return }
+    assert !supports(stick, .Anc(.High), .Some("1.0.1.56"))
+    assert supports(stick, .Anc(.High), .Some("1.0.2.3"))
+    assert !supports(stick, .Anc(.High), .Some("1.0.20.3"))
+    assert !available(.Anc(.High), Status { model: .Some("B174"), anc: .Some(.Off) })
+    assert !available(.Wear(true), Status { model: .Some("B198"), wear: .Some(false) })
+    assert !available(.Dual(true), Status { model: .Some("B155"), dual: .Some(false) })
+    assert available(.Listening(.Rock), Status { model: .Some("B175"), eq: .Some(.Custom) })
+    assert !available(.Preset(.Balanced), Status { model: .Some("B175"), eq: .Some(.Listening(.Rock)) })
+    assert spatial_mode([2u8,0], .Stage) == .Some(.Concert)
+    assert spatial_mode([2u8,0], .Tracking) is .None
+    assert spatial_mode([1u8], .Fixed) == .Some(.Fixed)
+}
+
+test "Ear 1 framing remains separate from CRC-bearing traffic" {
+    let plain = frame(0x401c, 1, [0x81u8,0xb1], true)
+    assert plain.len() == 10
+    let wrong = plain.clone()
+    assert extract(mut wrong, 0x401c, 1) is .None
+    assert extract(mut plain, 0x401c, 1, true) is .Some(id) && model_code(id) == .Some("B181")
+    let bad = frame(0x401c, 1, [0x81u8,0xb1])
+    bad.put_u16_le(10, 0)
+    assert extract(mut bad, 0x401c, 1, true) is .None
+}

@@ -65,4 +65,4 @@ Select **Refresh** or run `nothing-audio status`. Check the actual value before 
 
 ### The executable builds but the desktop will not open
 
-Run `.build/nothing-audio --help` and then `.build/nothing-audio desktop` from a terminal inside your graphical session. If the dynamic loader reports a missing `libwgpu_native.so`, rebuild and install the complete bundle rather than copying just the executable. Check that a working Vulkan driver and the [desktop development headers](build.md) were present when building.
+Run `.build/nothing-audio --help` and then `.build/nothing-audio desktop` from a terminal inside your graphical session. Check that a working Vulkan driver and the [desktop development headers](build.md) were present when building.

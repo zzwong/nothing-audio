@@ -1,0 +1,35 @@
+namespace headset
+
+pub struct Command { pub code: u16, pub payload: Vec<u8> }
+
+/// Check the profile and fresh state before materializing a setting write.
+/// There is deliberately no generic path for advanced-curve operations.
+pub fn setting(a: Action, s: Status) -> Option<Command> {
+    if !available(a, s) || selected(a, s) { return .None }
+    let command = match a {
+        .Wear(on) => Command { code: 0xf004, payload: [1, 1, if on { 1 } else { 0 }] }
+        .Anc(v) => {
+            let mode: u8 = match v { .High => 1, .Mid => 2, .Low => 3, .Adaptive => 4, .Off => 5, .Transparency => 7 }
+            Command { code: 0xf00f, payload: [1, mode, 0] }
+        }
+        .Preset(v) => {
+            let index: u8 = match v { .Balanced => 0, .Voice => 1, .Treble => 2, .Bass => 3 }
+            let .Some(p) = s.profile() else { return .None }
+            let data: Vec<u8> = [index]
+            if p.tuning != .Curve { data.push(0) }
+            Command { code: 0xf010, payload: move data }
+        }
+        .Listening(v) => {
+            let index: u8 = match v { .Rock => 1, .Electronic => 2, .Pop => 3, .Vocals => 4, .Classical => 5 }
+            Command { code: 0xf01d, payload: [index, 0] }
+        }
+        .Spatial(v) => {
+            let mode: u8 = match v { .Off => 0, .Fixed | .Tracking => 1, .Concert => 2, .Theatre => 3 }
+            Command { code: 0xf052, payload: [mode, if v == .Tracking { 1 } else { 0 }] }
+        }
+        .Latency(on) => Command { code: 0xf040, payload: [if on { 1 } else { 2 }] }
+        .Dual(on) => Command { code: 0xf01a, payload: [if on { 1 } else { 0 }] }
+        .Read | .Battery | .Apply | .Bypass => return .None
+    }
+    .Some(move command)
+}

@@ -1,11 +1,6 @@
 namespace nothing
 
-extern service Frame {
-    fn titlebar() -> i32 = "nb_titlebar";
-    fn action(value: i32) = "nb_window_action";
-}
-
-fn window_key(mut v: ui.View<Msg>, name: str, op: i32, style: ui.StyleId) {
+priv fn window_key(mut v: ui.View<Msg>, name: str, op: i32, style: ui.StyleId) {
     v.stack(name, ui.Box { w: .Fixed(32.0), h: .Fixed(30.0) }) { mut v =>
         v.button_box("action", name, .Fill, .Fill, style, if op == 3 { .Quit } else { .Window(op) })
         v.canvas("glyph", ui.Size { w: 32.0, h: 30.0 }) { mut c, _time =>
@@ -25,7 +20,7 @@ fn window_key(mut v: ui.View<Msg>, name: str, op: i32, style: ui.StyleId) {
     }
 }
 
-fn titlebar(mut v: ui.View<Msg>) {
+priv fn titlebar(mut v: ui.View<Msg>) {
     let title = v.style(text_style(13.0, 0xe2e1df, ui.FACE_MEDIUM))
     let key = v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ink(0x202024)), ..button_style(false, 30.0) })
     let close = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(ink(0xc73e32)), ..button_style(false, 30.0) })
@@ -39,7 +34,7 @@ fn titlebar(mut v: ui.View<Msg>) {
     }
 }
 
-fn window(d: Desktop, mut v: ui.View<Msg>, framed: bool) {
+priv fn window(d: Desktop, mut v: ui.View<Msg>, framed: bool) {
     let base = v.style(ui.Style { bg: .Some(ink(0x141416)) })
     v.col("window", ui.Box { h: .Fill, style: base }) { mut v =>
         if framed { titlebar(mut v) }

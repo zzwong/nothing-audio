@@ -1,17 +1,6 @@
 namespace nothing
 
-extern service Media {
-    fn start() = "nb_media_start";
-    fn snapshot(mut title: [u8], mut artist: [u8], mut position: i64, mut length: i64) -> u32 = "nb_media_snapshot";
-    fn output(mut volume: i32, mut muted: i32, mut codec: [u8]) -> u32 = "nb_output_snapshot";
-    fn change(revision: u32, value: i32) = "nb_output_change";
-    fn seek(stamp: u32, position: i64) = "nb_seek";
-    fn revision() -> u32 = "nb_cover_revision";
-    fn cover(revision: u32, mut pixels: [u8]) -> i32 = "nb_cover_copy";
-    fn command(stamp: u32, op: u32) = "nb_media_command";
-}
-
-struct Track {
+priv struct Track {
     stamp: u32 = 0
     title: str = ""
     artist: str = ""
@@ -27,16 +16,16 @@ struct Track {
     image: ui.ImageId = ui.ImageId.none()
 }
 
-fn media_text(data: [u8]) -> str {
+priv fn media_text(data: [u8]) -> str {
     let end = std.bytes.find_byte(data, 0, data.len(), 0)
     std.text.from_utf8_lossy(data[..end])
 }
 
-fn refresh_track(mut track: Track) needs { Media } {
+priv fn refresh_track(mut track: Track) needs { host.Media } {
     let title = std.bytes.Bytes.zeroed(512)
     let artist = std.bytes.Bytes.zeroed(512)
     let position: i64 = 0
-    let stamp = Media.snapshot(mut title.slice_mut(0, 512), mut artist.slice_mut(0, 512), mut position, mut track.length)
+    let stamp = host.Media.snapshot(mut title.slice_mut(0, 512), mut artist.slice_mut(0, 512), mut position, mut track.length)
     // Don't flash the previous position or level while the worker waits on
     // D-Bus/PipeWire. Drop optimistic values on target change or timeout.
     if track.seek_wait == 0 || stamp != track.stamp || (track.position-position).abs() < 1500000 {
@@ -50,7 +39,7 @@ fn refresh_track(mut track: Track) needs { Media } {
     }
     let codec = std.bytes.Bytes.zeroed(40)
     let volume: i32 = -1
-    let rev = Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40))
+    let rev = host.Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40))
     if rev != track.output || track.level_wait == 0 || volume == track.volume || volume < 0 {
         track.volume = volume
         track.level_wait = 0
@@ -60,21 +49,21 @@ fn refresh_track(mut track: Track) needs { Media } {
     track.codec = match raw { "sbc_xq" => "SBC-XQ", "sbc" => "SBC", "aac" => "AAC", "ldac" => "LDAC", _ => move raw }
 }
 
-fn refresh_image(mut track: Track, host: u64) needs { Media, ui.WindowHost } {
-    let rev = Media.revision()
-    if rev == track.revision || host == 0 { return }
+priv fn refresh_image(mut track: Track, handle: u64) needs { host.Media, ui.WindowHost } {
+    let rev = host.Media.revision()
+    if rev == track.revision || handle == 0 { return }
     let buf = std.bytes.Bytes.zeroed(36864)
-    if Media.cover(rev, mut buf.slice_mut(0, 36864)) == 1 {
-        let id = ui.WindowHost.image(host, track.image.raw.to_u64(), buf, 96, 96)
+    if host.Media.cover(rev, mut buf.slice_mut(0, 36864)) == 1 {
+        let id = ui.WindowHost.image(handle, track.image.raw.to_u64(), buf, 96, 96)
         track.image = ui.ImageId { raw: id.to_u32() }
     } else if !track.image.is_none() {
-        let _ = ui.WindowHost.release_image(host, track.image.raw.to_u64())
+        let _ = ui.WindowHost.release_image(handle, track.image.raw.to_u64())
         track.image = ui.ImageId.none()
     }
     track.revision = rev
 }
 
-fn fit_line(mut v: ui.View<Msg>, text: str, font: ui.Font, width: f32) -> str {
+priv fn fit_line(mut v: ui.View<Msg>, text: str, font: ui.Font, width: f32) -> str {
     if v.measure_text(text, font) <= width { return text.clone() }
     let bytes = std.bytes.of_str(text)
     let lo: u64 = 0
@@ -89,7 +78,7 @@ fn fit_line(mut v: ui.View<Msg>, text: str, font: ui.Font, width: f32) -> str {
     "${std.text.from_utf8_lossy(bytes[..lo])}…"
 }
 
-fn transport(mut v: ui.View<Msg>, track: Track, key: str, op: u32) {
+priv fn transport(mut v: ui.View<Msg>, track: Track, key: str, op: u32) {
     let enabled = (track.stamp & op) != 0
     let style = v.style(ui.Style {
         color: .Some(ui.Color.clear()), opacity: if enabled { 1.0 } else { 0.42 },
@@ -115,13 +104,13 @@ fn transport(mut v: ui.View<Msg>, track: Track, key: str, op: u32) {
     }
 }
 
-fn clock_text(seconds: i32) -> str {
+priv fn clock_text(seconds: i32) -> str {
     let rest = seconds % 60
     let pad = if rest < 10 { "0" } else { "" }
     "${seconds / 60}:$pad$rest"
 }
 
-fn cover(mut v: ui.View<Msg>, track: Track) {
+priv fn cover(mut v: ui.View<Msg>, track: Track) {
     if !track.image.is_none() {
         v.image("cover", ui.Size { w: 52.0, h: 52.0 }, track.image)
         return
@@ -139,7 +128,7 @@ fn cover(mut v: ui.View<Msg>, track: Track) {
     }
 }
 
-fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+priv fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     if d.track.length < 1000000 { return }
     let time = v.style(text_style(12.0, 0xbbbbc1, ui.FACE_MONO))
     let end = (d.track.length / 1000000).to_i32()
@@ -152,7 +141,7 @@ fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     }
 }
 
-fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let track = d.track
     let playing = (track.stamp & 1) != 0
     let narrow = width < 650.0

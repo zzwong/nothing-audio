@@ -1,0 +1,141 @@
+namespace headset
+
+/// Unavailable settings stay absent. The CLI owns the public string and -1 conventions.
+@derive(std.Json)
+pub struct Status {
+    pub connected: bool = false
+    pub model: Option<str> = .None
+    pub firmware: Option<str> = .None
+    pub battery: Option<u8> = .None
+    pub left: Option<u8> = .None
+    pub right: Option<u8> = .None
+    pub case_battery: Option<u8> = .None
+    pub charging: u8 = 0
+    pub wear: Option<bool> = .None
+    pub anc: Option<Anc> = .None
+    pub eq: Option<Equalizer> = .None
+    pub spatial: Option<Spatial> = .None
+    pub latency: Option<bool> = .None
+    pub dual: Option<bool> = .None
+    pub bands: Vec<Band> = []
+    pub editable: bool = false
+    pub error: Option<Error> = .None
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum Error {
+    Disconnected, Multiple, Bluetooth, Changed, Busy, Profile, Connect,
+    ModelTimeout, UnknownModel, Unsupported, NoSettings, Apply, Bypass,
+    Equalizer, NotConfirmed, Start, Reply
+}
+
+pub fn Status.profile(s: Status) -> Option<Product> {
+    let .Some(id) = s.model else { return .None }
+    product(id)
+}
+
+pub fn Status.has_settings(s: Status) -> bool {
+    s.wear is .Some(_) || s.anc is .Some(_) || s.eq is .Some(_) ||
+        s.spatial is .Some(_) || s.latency is .Some(_) || s.dual is .Some(_)
+}
+
+pub fn available(a: Action, s: Status) -> bool {
+    let .Some(p) = s.profile() else { return false }
+    if !supports(p, a, s.firmware) { return false }
+    match a {
+        .Wear(_) => s.wear is .Some(_)
+        .Anc(_) => s.anc is .Some(_)
+        .Preset(_) => s.eq is .Some(.Standard(_))
+        .Listening(_) => s.eq is .Some(.Listening(_)) | .Some(.Custom) | .Some(.Dirac)
+        .Spatial(_) => s.spatial is .Some(_)
+        .Latency(_) => s.latency is .Some(_)
+        .Dual(_) => s.dual is .Some(_)
+        .Battery | .Read => true
+        .Apply => s.editable
+        .Bypass => s.eq == .Some(.Advanced)
+    }
+}
+
+pub fn selected(a: Action, s: Status) -> bool {
+    match a {
+        .Wear(v) => s.wear == .Some(v)
+        .Anc(v) => s.anc == .Some(v)
+        .Preset(v) => s.eq == .Some(.Standard(v))
+        .Listening(v) => s.eq == .Some(.Listening(v))
+        .Spatial(v) => s.spatial == .Some(v)
+        .Latency(v) => s.latency == .Some(v)
+        .Dual(v) => s.dual == .Some(v)
+        .Battery | .Read | .Apply | .Bypass => false
+    }
+}
+
+pub fn version_text(data: [u8]) -> Option<str> {
+    if data.is_empty() || data.len() > 64 { return .None }
+    let end = data.len()
+    while end > 0 && (data[end-1] == 0 || data[end-1] == 10 || data[end-1] == 13) { end -= 1 }
+    for b in data[..end] {
+        if b != 46 && (b < 48 || b > 57) { return .None }
+    }
+    if end != data.len() && end < 5 { return .None }
+    .Some(std.text.from_utf8_lossy(data[..end]))
+}
+
+pub fn flag(raw: u8) -> Option<bool> {
+    match raw { 0 => .Some(false), 1 => .Some(true), _ => .None }
+}
+
+pub fn feature(data: [u8]) -> Option<bool> {
+    if data.is_empty() || data.len() != 1 + data[0].to_u64() * 2 { return .None }
+    let result: Option<bool> = .None
+    for i in 0..data[0].to_u64() {
+        if data[1+i*2] != 1 { continue }
+        if result is .Some(_) { return .None }
+        let .Some(value) = flag(data[2+i*2]) else { return .None }
+        result = .Some(value)
+    }
+    result
+}
+
+pub fn noise(data: [u8]) -> Option<Anc> {
+    if data.len() % 3 != 0 { return .None }
+    let result: Option<Anc> = .None
+    for i in 0..(data.len()/3) {
+        if data[i*3] != 1 { continue }
+        if result is .Some(_) || data[i*3+2] != 0 { return .None }
+        result = match data[i*3+1] {
+            1 => .Some(.High), 2 => .Some(.Mid), 3 => .Some(.Low), 4 => .Some(.Adaptive),
+            5 => .Some(.Off), 7 => .Some(.Transparency), _ => return .None
+        }
+    }
+    result
+}
+
+pub fn spatial_mode(data: [u8], kind: Space = .Tracking) -> Option<Spatial> {
+    if data.is_empty() || data.len() > 2 || kind == .None { return .None }
+    if kind == .Fixed { return match data[0] { 0 => .Some(.Off), 1 => .Some(.Fixed), _ => .None } }
+    if kind == .Stage { return match data[0] { 0 => .Some(.Off), 2 => .Some(.Concert), 3 => .Some(.Theatre), _ => .None } }
+    if data.len() != 2 || data[1] > 1 { return .None }
+    if data[0] == 0 { return .Some(.Off) }
+    if data[0] != 1 { return .None }
+    .Some(if data[1] == 1 { .Tracking } else { .Fixed })
+}
+
+pub fn preset_mode(raw: Option<u8>, advanced: Option<u8>) -> Option<Equalizer> {
+    if advanced == .Some(1) { return .Some(.Advanced) }
+    if advanced != .Some(0) { return .None }
+    match raw {
+        .Some(0) => .Some(.Standard(.Balanced)), .Some(1) => .Some(.Standard(.Voice)),
+        .Some(2) => .Some(.Standard(.Treble)), .Some(3) => .Some(.Standard(.Bass)),
+        .Some(5) => .Some(.Custom), _ => .None
+    }
+}
+
+pub fn listening_mode(raw: Option<u8>, model: Option<str>) -> Option<Equalizer> {
+    match raw {
+        .Some(0) => .Some(.Dirac), .Some(1) => .Some(.Listening(.Rock)),
+        .Some(2) => .Some(.Listening(.Electronic)), .Some(3) => .Some(.Listening(.Pop)),
+        .Some(4) => .Some(.Listening(.Vocals)), .Some(5) => .Some(.Listening(.Classical)),
+        .Some(6) => .Some(.Custom), .Some(7) if model == .Some("B185") => .Some(.Dirac),
+        _ => .None
+    }
+}

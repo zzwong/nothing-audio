@@ -11,7 +11,7 @@ On Fedora 44, the development packages and desktop tools are:
 ```sh
 sudo dnf install git gcc clang lld systemd-devel dbus-devel wayland-devel \
   libxcb-devel libxkbcommon-devel freetype-devel harfbuzz-devel fontconfig-devel \
-  curl unzip patch patchelf coreutils bluez pulseaudio-utils ImageMagick
+  curl unzip patch tar util-linux coreutils bluez pulseaudio-utils ImageMagick
 ```
 
 For the desktop you also need a working Vulkan driver, a Wayland or X11 session and a running audio server. Fedora’s standard PipeWire setup uses `pipewire-pulseaudio`. Do not replace a working audio setup just to build this app.
@@ -27,7 +27,7 @@ cd nothing-audio
 
 ## 2. Use Blood 0.0.22
 
-If `blood --version` reports `0.0.22`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.22` adds the version pinned by [package.blood](../package.blood).
+If `blood --version` reports `0.0.22`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.22` adds the version pinned by [workspace.blood](../workspace.blood).
 
 Alternatively, from the repository root, unpack the [official Linux x86-64 toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.22) into the ignored build directory. These commands set `PATH` for the current shell only.
 
@@ -50,7 +50,16 @@ Stop if the checksum fails. Keep the compiler next to its matching `std-store`.
 .build/nothing-audio desktop
 ```
 
-The first build fetches the Blood packages pinned in [package.lock](../package.lock) and verifies the SHA-256 of [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1). The script stages the UI workspace and applies the Wayland patch under `.build/`. Use the script rather than `blood build` directly. Keep `.build/lib/libwgpu_native.so` alongside the executable in its `lib/` subdirectory.
+`./build.sh` runs [bootstrap.sh](../bootstrap.sh) and produces `.build/nothing-audio` with the renderer linked in. Bootstrap fetches the Blood packages pinned in [tools/deps/package.lock](../tools/deps/package.lock) and verifies the SHA-256 of [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1).
+
+Blood 0.0.22 rejects the Linux UI backend’s inline assembly in external dependencies. Bootstrap prepares those dependencies as local workspace members under `pkg/`, omits upstream test batches and applies the Wayland patch there. It leaves the compiler cache and application sources alone. After setup, you can work directly from the repository root:
+
+```sh
+./bootstrap.sh          # first checkout or after dependency or patch changes
+blood check
+blood test --release
+blood build --release   # produces ./nothing from the nothing.main entry point
+```
 
 `--help` works without a headset. To try Bluetooth reads, pair and connect the headphones first, then run `.build/nothing-audio status`. See [troubleshooting](compatibility.md#troubleshooting) if the app opens but controls are unavailable.
 
@@ -63,7 +72,7 @@ The first build fetches the Blood packages pinned in [package.lock](../package.l
 
 | Path | Contents |
 | --- | --- |
-| `~/.local/lib/nothing-audio/` | Executable, private renderer library, icon and license notices |
+| `~/.local/lib/nothing-audio/` | Executable, icon and license notices |
 | `~/.local/bin/nothing-audio` | Symlink to the executable |
 | `${XDG_DATA_HOME:-$HOME/.local/share}/applications/nothing-audio-for-linux.desktop` | Launcher entry |
 

@@ -1,0 +1,51 @@
+namespace nothing
+
+priv fn single(code: u16, seq: u8) -> Option<u8> needs { host.Radio } {
+    let .Some(data) = request(code, seq, b"") else { return .None }
+    if data.len() == 1 || (data.len() == 2 && data[1] == 0) { .Some(data[0]) } else { .None }
+}
+
+priv fn read_settings(mut s: headset.Status, p: headset.Product, seq: u8) needs { host.Radio } {
+    s.wear = .None
+    s.anc = .None
+    if p.wear && request(0xc00e, seq, b"") is .Some(features) { s.wear = headset.feature(features) }
+    if headset.noise_allowed(p.noise, .High, s.firmware) && request(0xc01e, seq+1, [3u8]) is .Some(levels) && headset.noise(levels) is .Some(n) {
+        if (p.noise is .Basic | .Stick) && !(n is .Off | .Transparency) { s.anc = .Some(.High) }
+        else if headset.noise_allowed(p.noise, n, s.firmware) { s.anc = .Some(n) }
+    }
+    read_audio(mut s, p, seq+2)
+}
+
+priv fn read_audio(mut s: headset.Status, p: headset.Product, seq: u8) needs { host.Radio } {
+    if p.tuning == .Listening {
+        s.eq = headset.listening_mode(single(0xc050, seq), s.model)
+    } else {
+        let basic = single(0xc01f, seq)
+        let advanced = if p.tuning == .Basic { Option.Some(0u8) } else { single(0xc04c, seq+1) }
+        s.eq = headset.preset_mode(basic, advanced)
+    }
+    s.spatial = .None
+    if p.spatial != .None && request(0xc04f, seq+2, b"") is .Some(data) { s.spatial = headset.spatial_mode(data, p.spatial) }
+    s.latency = match single(0xc041, seq+3) { .Some(1) => .Some(true), .Some(2) => .Some(false), _ => .None }
+    s.dual = .None
+    if p.dual != .None && single(0xc027, seq+4) is .Some(raw) { s.dual = headset.flag(raw) }
+}
+
+priv fn fetch_curve(mut s: headset.Status, seq: u8) needs { host.Radio } {
+    s.editable = false
+    s.bands = []
+    let .Some(data) = request(0xc04d, seq, [0u8]) else { return }
+    let .Some(bands) = headset.decode_curve(data) else { return }
+    s.bands = move bands
+    s.editable = s.eq is .Some(.Standard(_)) | .Some(.Advanced)
+}
+
+priv fn apply_curve(mut s: headset.Status, json: str) needs { host.Radio } fails { headset.Error } {
+    let change = std.json.decode<headset.CurveChange>(json) ?? fail .Apply
+    if !s.editable || change.before != s.bands || !headset.valid_curve(change.after) { fail .Apply }
+    let data = headset.encode_curve(change.after)
+    if !acknowledged(request(0xf050, 21, data)) { fail .Apply }
+    fetch_curve(mut s, 22)
+    if single(0xc04c, 23) != .Some(1) || !s.editable || s.bands != change.after { fail .Apply }
+    s.eq = .Some(.Advanced)
+}

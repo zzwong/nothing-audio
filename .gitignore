@@ -1,3 +1,5 @@
-/.blood/
+.blood/
 /.build/
+/pkg/
+/nothing
 __pycache__/

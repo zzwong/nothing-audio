@@ -1,5 +1,4 @@
 #!/bin/bash
-# Keep the CLI and renderer together so the executable's relative rpath works.
 set -euo pipefail
 cd "$(dirname "$0")"
 prefix=$HOME/.local
@@ -26,13 +25,16 @@ if [[ ${1:-} == --remove ]]; then
     exit 0
 fi
 [[ -x .build/nothing-audio ]] || { echo 'Run ./build.sh first.' >&2; exit 1; }
-install -d "$prefix/bin" "$dir/lib" "$apps"
+install -d "$prefix/bin" "$dir" "$apps"
 touch "$dir/.installed-by-nothing-audio"
 install -m 644 LICENSE THIRD_PARTY.md docs/mark.svg "$dir/"
-install -m 644 .build/lib/libwgpu_native.so "$dir/lib/libwgpu_native.so.new"
 install -m 755 .build/nothing-audio "$dir/nothing-audio.new"
-mv -f "$dir/lib/libwgpu_native.so.new" "$dir/lib/libwgpu_native.so"
 mv -f "$dir/nothing-audio.new" "$dir/nothing-audio"
+# Older releases installed a separate renderer.
+if [[ -d $dir/lib && ! -L $dir/lib ]]; then
+    rm -f "$dir/lib/libwgpu_native.so"
+    rmdir --ignore-fail-on-non-empty "$dir/lib"
+fi
 ln -sfn "$dir/nothing-audio" "$bin"
 printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Nothing Audio for Linux' \
     'Comment=Manage Nothing and CMF headphones, earbuds and neckbands' \

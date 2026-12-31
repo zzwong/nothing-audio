@@ -1,0 +1,85 @@
+namespace nothing
+
+priv fn transaction(action: headset.Action, payload: str, expected: u32 = 0) -> headset.Status needs { host.Radio } {
+    defer host.Radio.close()
+    let s = headset.Status {}
+    run_transaction(mut s, action, payload, expected) catch {
+        error => s.error = .Some(error)
+    }
+    s
+}
+
+priv fn run_transaction(mut s: headset.Status, action: headset.Action, payload: str, expected: u32) needs { host.Radio } fails { headset.Error } {
+    let pct = host.Radio.discover()
+    match pct {
+        -2 => fail .Disconnected
+        -3 => fail .Multiple
+        _ if pct < 0 => fail .Bluetooth
+        _ => {}
+    }
+    s.connected = true
+    if pct <= 100 { s.battery = .Some(pct.to_u8()) }
+    if action == .Battery { return }
+    if expected != 0 && expected != host.Radio.target() {
+        s.connected = false
+        s.battery = .None
+        fail .Changed
+    }
+    let rc = host.Radio.open()
+    match rc {
+        -4 => fail .Busy
+        -5 => fail .Profile
+        _ if rc < 0 => fail .Connect
+        _ => {}
+    }
+    let .Some(id) = request(0xc01c, 1, b"") else { fail .ModelTimeout }
+    s.model = headset.model_code(id)
+    let .Some(p) = s.profile() else { fail .UnknownModel }
+    if host.Radio.legacy() == 1 && s.model != .Some("B181") { fail .UnknownModel }
+    if request(0xc042, 9, b"") is .Some(data) { s.firmware = headset.version_text(data) }
+    if request(0xc007, 24, b"") is .Some(levels) { headset.read_batteries(mut s, levels) }
+    if !headset.supports(p, action, s.firmware) { fail .Unsupported }
+    read_settings(mut s, p, 2)
+    if !s.has_settings() { fail .NoSettings }
+    if p.tuning == .Curve { fetch_curve(mut s, 20) }
+    match action {
+        .Read | .Battery => {}
+        .Apply => apply_curve(mut s, payload)?
+        .Bypass => {
+            if !headset.available(action, s) || request(0xf04f, 21, [0u8]) is .None { fail .Bypass }
+            read_audio(mut s, p, 22)
+            if s.eq is .Some(.Advanced) | .None { fail .Equalizer }
+        }
+        .Anc(_) | .Wear(_) | .Preset(_) | .Listening(_) | .Spatial(_) | .Latency(_) | .Dual(_) => {
+            let ack = change(action, s)
+            read_settings(mut s, p, 11)
+            if !ack || !headset.selected(action, s) { fail .NotConfirmed }
+        }
+    }
+}
+
+priv fn change(action: headset.Action, s: headset.Status) -> bool needs { host.Radio } {
+    if headset.selected(action, s) { return headset.available(action, s) }
+    let .Some(cmd) = headset.setting(action, s) else { return false }
+    acknowledged(request(cmd.code, 10, cmd.payload))
+}
+
+priv fn acknowledged(reply: Option<Vec<u8>>) -> bool {
+    let .Some(ack) = reply else { return false }
+    ack.is_empty() || (ack.len() == 1 && ack[0] == 0)
+}
+
+priv fn request(code: u16, seq: u8, payload: [u8]) -> Option<Vec<u8>> needs { host.Radio } {
+    let legacy = host.Radio.legacy() == 1
+    let tx = headset.frame(code, seq, payload, legacy)
+    if host.Radio.send(tx) != 1 { return .None }
+    let rx = std.bytes.Bytes.with_capacity(2048)
+    let scratch = std.bytes.Bytes.zeroed(1024)
+    while true {
+        let n = host.Radio.receive(mut scratch.slice_mut(0, 1024))
+        if n <= 0 { return .None }
+        rx.push_bytes(scratch.view_range(0, n.to_u64()))
+        if headset.extract(mut rx, code & 0x7fff, seq, legacy) is .Some(answer) { return .Some(move answer) }
+    }
+    .None
+}

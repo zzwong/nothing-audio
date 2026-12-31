@@ -40,4 +40,4 @@ The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe,
 
 Open an [issue](https://github.com/zzwong/nothing-audio/issues) for a bug or device report, or send a pull request against `main`. Contributions use the [MIT license](LICENSE).
 
-Describe what changes for the user, list the checks you ran, and distinguish physical hardware results from simulated ones. Include a failing example or regression test when practical. For a new model, start with [read-only evidence](docs/device-research.md). Keep changes in the source files, not generated `.build/` or `.blood/` directories.
+Describe what changes for the user, list the checks you ran, and distinguish physical hardware results from simulated ones. Include a failing example or regression test when practical. For a new model, start with [read-only evidence](docs/device-research.md). Keep changes in the source files, not generated `pkg/`, `.build/` or `.blood/` directories.
