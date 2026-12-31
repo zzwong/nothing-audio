@@ -62,6 +62,7 @@ priv fn apply_slider(mut d: Desktop, rail: Rail, value: i32) needs { host.Media 
             let position = value.to_i64() * 1000000
             d.track.position = if position >= d.track.length { d.track.length - 1 } else { position }
             d.track.seek_wait = 2
+            d.track.playback_ticks = PLAYBACK_TICKS
             host.Media.seek(stamp, d.track.position)
         }
         _ => edit_band(mut d, rail, value)

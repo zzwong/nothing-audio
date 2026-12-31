@@ -1,6 +1,10 @@
 namespace nothing
 
+// Sample only the in-memory player snapshot for up to 800 ms after input.
+priv const PLAYBACK_TICKS: u8 = 32
+
 priv struct Track {
+    playback_ticks: u8 = 0
     stamp: u32 = 0
     title: str = ""
     artist: str = ""
@@ -21,7 +25,7 @@ priv fn media_text(data: [u8]) -> str {
     std.text.from_utf8_lossy(data[..end])
 }
 
-priv fn refresh_track(mut track: Track) needs { host.Media } {
+priv fn refresh_playback(mut track: Track, regular_tick: bool) needs { host.Media } {
     let title = std.bytes.Bytes.zeroed(512)
     let artist = std.bytes.Bytes.zeroed(512)
     let position: i64 = 0
@@ -31,12 +35,17 @@ priv fn refresh_track(mut track: Track) needs { host.Media } {
     if track.seek_wait == 0 || stamp != track.stamp || (track.position-position).abs() < 1500000 {
         track.position = position
         track.seek_wait = 0
-    } else { track.seek_wait -= 1 }
+    } else if regular_tick { track.seek_wait -= 1 }
     if stamp != track.stamp {
+        track.playback_ticks = 0
         track.stamp = stamp
         track.title = media_text(title)
         track.artist = media_text(artist)
     }
+}
+
+priv fn refresh_track(mut track: Track) needs { host.Media } {
+    refresh_playback(mut track, true)
     let codec = std.bytes.Bytes.zeroed(40)
     let volume: i32 = -1
     let rev = host.Media.output(mut volume, mut track.muted, mut codec.slice_mut(0, 40))

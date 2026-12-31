@@ -132,6 +132,12 @@ static int64_t micros(void) {
 static void *media_loop(void *unused) {
     (void)unused;
     sd_bus *bus = NULL;
+    // A player can acknowledge a command before its properties change. Only
+    // retry reads, stopping at a new snapshot or after a short backoff.
+    static const int delays_ms[] = {35, 70, 140, 280};
+    size_t probe = 0;
+    unsigned awaiting = 0;
+    int64_t seek_to = 0;
     for (;;) {
         if (!bus && sd_bus_open_user(&bus) >= 0) sd_bus_set_method_call_timeout(bus, 400000);
         Player fresh = bus ? find_player(bus) : (Player){0};
@@ -140,24 +146,41 @@ static void *media_loop(void *unused) {
         current.position = fresh.position;
         if (memcmp(&current, &fresh, sizeof fresh)) {
             current = fresh;
+            awaiting = 0;
             nb_cover_request(fresh.cover);
             pending = 0; // A click racing the refresh belongs to the old snapshot.
             generation = (generation + 1) & 0xffffff;
         }
         struct timespec until;
         clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_sec += 2;
+        if (awaiting == SEEK_TRACK && fresh.position >= seek_to - 500000 && fresh.position <= seek_to + 500000)
+            awaiting = 0;
+        if (awaiting && probe < sizeof delays_ms / sizeof delays_ms[0]) {
+            until.tv_nsec += delays_ms[probe++] * 1000000L;
+            until.tv_sec += until.tv_nsec / 1000000000L;
+            until.tv_nsec %= 1000000000L;
+        } else {
+            awaiting = 0;
+            until.tv_sec += 2;
+        }
         while (!pending && pthread_cond_timedwait(&wake, &lock, &until) == 0) {}
         unsigned op = pending;
         int64_t position = target;
         pending = 0;
         pthread_mutex_unlock(&lock);
+        if (op) {
+            probe = 0;
+            awaiting = 0;
+        }
         if (op == SEEK_TRACK && bus && (fresh.flags & op)) {
-            sd_bus_call_method(bus, fresh.owner, OBJECT, PLAYER, "SetPosition", NULL, NULL, "ox", fresh.id, position);
+            seek_to = position;
+            if (sd_bus_call_method(bus, fresh.owner, OBJECT, PLAYER, "SetPosition", NULL, NULL, "ox", fresh.id, position) >= 0)
+                awaiting = op;
         } else if (op && bus && (fresh.flags & op)) {
             const char *method = op == NEXT ? "Next" : op == PREV ? "Previous" :
                                  fresh.flags & PLAYING ? "Pause" : "Play";
-            sd_bus_call_method(bus, fresh.owner, OBJECT, PLAYER, method, NULL, NULL, "");
+            if (sd_bus_call_method(bus, fresh.owner, OBJECT, PLAYER, method, NULL, NULL, "") >= 0)
+                awaiting = op;
         }
         if (bus && sd_bus_is_open(bus) <= 0) bus = sd_bus_flush_close_unref(bus);
     }

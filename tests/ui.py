@@ -14,13 +14,25 @@ display = c.c_void_p(x.XOpenDisplay(None))
 assert display
 
 
-def click(px, py):
+def click(px, py, settle=.55):
     test.XTestFakeMotionEvent(display, 0, px, py, 0)
     for pressed in (1, 0):
         test.XTestFakeButtonEvent(display, 1, pressed, 0)
         x.XSync(display, False)
         time.sleep(.06)
-    time.sleep(.55)
+    time.sleep(settle)
+
+
+def check_transport(paused):
+    # On the fixed Xvfb layout, the Play triangle fills the center pixel;
+    # the Pause bars leave it light. Check the rendered icon, not just D-Bus.
+    x.XGetImage.restype = c.c_void_p
+    image = c.c_void_p(x.XGetImage(display, x.XDefaultRootWindow(display), 363, 636,
+                                  1, 1, c.c_ulong(-1), 2))
+    assert image
+    pixel = x.XGetPixel(image, 0, 0) & 255
+    x.XDestroyImage(image)
+    assert (pixel < 100) == paused, (paused, pixel)
 
 
 def drag(px, py, dx, dy):
@@ -76,8 +88,11 @@ try:
     film = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
                              '-i', os.environ['DISPLAY'], '-t', '16.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '.build/controls.mp4'])
     time.sleep(.35)
-    click(363, 636)
-    click(363, 636)
+    check_transport(paused=False)
+    for paused in (True, False):
+        click(363, 636, settle=.20)
+        check_transport(paused)
+        time.sleep(.35)
     click(407, 636)
     click(319, 636)
     click(670, 636)

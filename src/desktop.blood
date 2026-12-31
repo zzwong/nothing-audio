@@ -2,7 +2,7 @@ namespace nothing
 
 @derive(Copy)
 priv enum Msg {
-    Click(headset.Action), Poll, Check, Window(i32), TrackChanged, Playback(u32, u32), Quit,
+    Click(headset.Action), Poll, Check, Window(i32), TrackChanged, PlaybackTick, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
     OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
 }
@@ -46,7 +46,14 @@ priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.M
         .Select(i) => if i < d.editor.len() { d.selected_band = i }
         .Window(value) => host.Frame.action(value)
         .TrackChanged => refresh_track(mut d.track)
-        .Playback(stamp, op) => host.Media.command(stamp, op)
+        .PlaybackTick => if d.track.playback_ticks > 0 {
+            d.track.playback_ticks -= 1
+            refresh_playback(mut d.track, false)
+        }
+        .Playback(stamp, op) => {
+            host.Media.command(stamp, op)
+            d.track.playback_ticks = PLAYBACK_TICKS
+        }
         .Click(action) => start(mut d, action)
         .Check => start(mut d, .Battery)
         .Poll => poll(mut d)
@@ -60,6 +67,7 @@ priv fn shell(d: Desktop, mut sh: ui.app.Shell<u64, Msg>) {
     sh.on_close(.Quit)
     sh.on_quit(.Quit)
     sh.every("media", std.time.millis(500), .TrackChanged)
+    if d.track.playback_ticks > 0 { sh.every("playback", std.time.millis(25), .PlaybackTick) }
     if d.dispatch.active is .Some(_) { sh.every("reply", std.time.millis(40), .Poll) }
     else { sh.every("battery", std.time.millis(15000), .Check) }
 }

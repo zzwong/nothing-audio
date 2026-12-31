@@ -1,6 +1,7 @@
 """MPRIS peers on the desktop test's private D-Bus."""
 import dbus
 import dbus.service
+from gi.repository import GLib
 
 PLAYER = 'org.mpris.MediaPlayer2.Player'
 
@@ -47,7 +48,8 @@ class Player(dbus.service.Object):
     @dbus.service.method(PLAYER)
     def Pause(self):
         self.actions.append('Pause')
-        self.playing = False
+        # Some players acknowledge Pause before GetAll reflects the change.
+        GLib.timeout_add(75, lambda: setattr(self, 'playing', False))
 
     @dbus.service.method(PLAYER)
     def Next(self):
