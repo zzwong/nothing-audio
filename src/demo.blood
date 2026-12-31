@@ -99,6 +99,7 @@ priv fn capture() -> u8 needs { std.sys.Env, std.sys.Stdio, ui.WindowHost } fail
         if handle == 0 { continue }
         if start == 0 {
             start = runner.now_ns()
+            if args[5] == "movie" { d.track.title_start = start }
             if pixels.len() == 36864 {
                 let id = ui.WindowHost.image(handle, 0, pixels, 96, 96)
                 d.track.image = ui.ImageId { raw: id.to_u32() }

@@ -65,7 +65,8 @@ priv fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
 
 priv fn paper_button(mut v: ui.View<Msg>, key: str, name: str, width: f32, msg: Msg, pressed: bool) {
     let style = v.style(ui.Style { bg: .Some(ink(if pressed { 0x222226 } else { 0xd4d3cc })),
-        hover_bg: .Some(ink(if pressed { 0x39393c } else { 0xc7c6c0 })),
+        hover_bg: .Some(ink(if pressed { 0x39393c } else { 0xbdbcb4 })),
+        hover_color: .Some(ink(if pressed { 0xffffff } else { 0x101012 })),
         color: .Some(ink(if pressed { TEXT } else { 0x202024 })), ..button_style(false, 30.0) })
     v.button_box(key, name, .Fixed(width), .Fixed(30.0), style, msg)
 }
@@ -136,7 +137,7 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
         rule(mut v, "line", 0xc8c7c1)
         if t.volume >= 0 && s.profile() is .Some(_) {
             let over = v.hover_within(v.scope_id().child("dial-controls").child("volume-knob"))
-            label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "VOLUME  /  DRAG UP OR DOWN" } else { "VOLUME" }, 12.0, 0x464649, ui.FACE_MONO)
+            label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "Drag up or down" } else { "VOLUME" }, 12.0, if over { 0x202024 } else { 0x464649 }, ui.FACE_MONO)
             v.row("dial-controls", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
                 paper_button(mut v, "down", "−", 32.0, .Set(.Volume(t.output), t.volume-2), false)
                 volume_dial(mut v, d, 158.0)

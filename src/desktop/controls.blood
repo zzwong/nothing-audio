@@ -198,16 +198,22 @@ priv fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     }
 }
 
+priv fn content_width(viewport: f32) -> f32 {
+    let inner = viewport - (if viewport >= 804.0 { 44.0 } else { 28.0 })
+    if inner > 1050.0 { 1050.0 } else if inner < 260.0 { 260.0 } else { inner }
+}
+
 priv fn draw(d: Desktop, mut v: ui.View<Msg>, height: f32) {
     let wide = v.width() >= 804.0
-    let margin = if wide { 22.0 } else { 14.0 }
-    let inner = v.width() - 2.0 * margin
-    let width = if inner > 1050.0 { 1050.0 } else if inner < 260.0 { 260.0 } else { inner }
+    let width = content_width(v.width())
     let compact = height < 690.0
     let gutter = if compact { 9.0 } else if height < 734.0 { 16.0 } else { 25.0 }
     v.stack("screen", ui.Box { h: .Fill }) { mut v =>
         console(mut v, d, width, wide, compact, gutter)
-        let bottom = gutter + (if compact { 70.0 } else { 80.0 }) + 5.0
+        // The narrow layout puts seek and routing on their own row.
+        let media_h = if width < 395.0 { 41.0 } else { 52.0 }
+        let lower_h = if width < 740.0 { 43.0 } else { 0.0 }
+        let bottom = gutter + (if compact { 18.0 } else { 28.0 }) + media_h + lower_h + 5.0
         if d.picker is .Some(kind) { picker(mut v, kind, d.choices, width, bottom) }
         else { route_hint(mut v, d.track, width, bottom) }
     }

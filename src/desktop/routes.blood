@@ -95,9 +95,13 @@ priv fn route_hint(mut v: ui.View<Msg>, track: Track, width: f32, bottom: f32) {
     let caption = fit_line(mut v, text, font, width-24.0)
     let w = v.measure_text(caption, font)+22.0
     let right = (v.width()-width)*0.5
-    let style = v.style(ui.Style { font, color: .Some(ink(TEXT)), bg: .Some(ink(0x38383d)), radius: 7.0, pad: ui.Insets.xy(11.0, 7.0) })
+    let bubble = v.style(ui.Style { bg: .Some(ink(0x222226)), radius: 8.0, border_w: 1.0,
+        border: .Some(ink(0x505054)), shadow_blur: 6.0, shadow_dy: 2.0, shadow_alpha: 0.24 })
+    let style = v.style(ui.Style { font, color: .Some(ink(TEXT)) })
     v.col("hint", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { right, bottom } }) { mut v =>
-        v.text_box("caption", caption, .Fixed(w), .Fixed(30.0), style)
+        v.col("bubble", ui.Box { w: .Fixed(w), h: .Fixed(32.0), style: bubble, pad: ui.Insets.xy(11.0, 7.0) }) { mut v =>
+            v.text_box("caption", caption, .Fill, .Fill, style)
+        }
         v.decorative()
     }
 }

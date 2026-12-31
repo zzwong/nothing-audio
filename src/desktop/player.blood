@@ -9,6 +9,8 @@ priv struct Track {
     source: str = ""
     sink: str = ""
     title: str = ""
+    scrolling: bool = false
+    title_start: u64 = 0
     artist: str = ""
     position: i64 = 0
     length: i64 = 0
@@ -43,7 +45,9 @@ priv fn refresh_playback(mut track: Track, regular_tick: bool) needs { host.Medi
         track.playback_ticks = 0
         track.stamp = stamp
         track.source = media_text(source)
-        track.title = media_text(title)
+        let next = media_text(title)
+        if next != track.title { track.title_start = 0 }
+        track.title = move next
         track.artist = media_text(artist)
     }
 }
@@ -163,9 +167,14 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
     let name = text_style(15.0, TEXT, ui.FACE_SEMIBOLD)
     let byline = text_style(13.0, SUB, ui.FACE_REGULAR)
     let art = width >= 395.0
-    let max_text = if narrow { width - (if art { 245.0 } else { 180.0 }) } else { 183.0 }
+    let max_text = metadata_width(width)
     let can_raise = (track.stamp & CAN_RAISE) != 0
-    let title = if track.title == "" { "Now playing" } else { fit_line(mut v, track.title, name.font, max_text - (if can_raise { 20.0 } else { 0.0 })) }
+    let room = title_width(width, track.stamp)
+    let title = if track.title == "" { "Now playing" }
+        else if !d.animate_titles { fit_line(mut v, track.title, name.font, room) }
+        else { track.title.clone() }
+    let measured = v.measure_text(title, name.font)
+    let elapsed = if track.title_start != 0 && v.now_ns > track.title_start { (v.now_ns-track.title_start)/1000000 } else { 0u64 }
     let artist = if track.title == "" { "Start playback in a media app" }
         else if track.artist == "" { if playing { "Playing" } else { "Paused" } }
         else { fit_line(mut v, "${track.artist}  ·  ${track.source}", byline.font, max_text) }
@@ -186,11 +195,17 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
             }
             v.col("metadata", ui.Box { w: if narrow { .Fill } else { .Fixed(183.0) }, gap: 3.0 }) { mut v =>
                 if can_raise {
-                    let x = v.measure_text(title, name.font) + 7.0
+                    let x = (if measured > room { room } else { measured }) + 7.0
                     v.stack("title", ui.Box { h: .Fixed(20.0) }) { mut v =>
                         let link = v.style(ui.Style { focus_for: v.scope_id().child("open"), bg: .Some(ui.Color.clear()),
                             hover_color: .Some(ink(ACCENT)), pad: ui.Insets.zero(), ..name })
-                        v.button_box("open", title, .Fill, .Fill, link, .Raise(track.stamp))
+                        if measured > room {
+                            let hit = v.style(ui.Style { color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()),
+                                focus_for: v.scope_id().child("open"), pad: ui.Insets.zero() })
+                            v.button_box("open", title, .Fill, .Fill, hit, .Raise(track.stamp))
+                            let hover = v.is_hovered(v.scope_id().child("open"))
+                            marquee(mut v, title, name.font, room, measured, elapsed, hover)
+                        } else { v.button_box("open", title, .Fill, .Fill, link, .Raise(track.stamp)) }
                         v.canvas("arrow", ui.Size { w: x+10.0, h: 20.0 }) { mut c, _t =>
                             line(mut c, x, 14.0, x+7.0, 7.0, 1.5, SUB)
                             line(mut c, x+1.0, 7.0, x+7.0, 7.0, 1.5, SUB)
@@ -198,7 +213,8 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
                         }
                         v.decorative()
                     }
-                } else { v.text_box("title", title, .Fill, .Fixed(20.0), primary) }
+                } else if measured > room { marquee(mut v, title, name.font, room, measured, elapsed, false) }
+                else { v.text_box("title", title, .Fill, .Fixed(20.0), primary) }
                 v.text_box("artist", artist, .Fill, .Fixed(18.0), secondary)
             }
             if track.title != "" {

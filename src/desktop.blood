@@ -2,7 +2,7 @@ namespace nothing
 
 @derive(Copy)
 priv enum Msg {
-    Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
+    TitleFrame, Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
     Click(headset.Action), Poll, Check, Window(i32), TrackChanged, PlaybackTick, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
     OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
@@ -14,6 +14,7 @@ priv struct Desktop {
     target: u32 = 0
     status: headset.Status = headset.Status {}
     track: Track = Track {}
+    animate_titles: bool = true
     picker: Option<Picker> = .None
     choices: Vec<Choice> = []
     preview: Option<Preview> = .None
@@ -29,6 +30,7 @@ priv struct Desktop {
 
 priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.Media } {
     match msg {
+        .TitleFrame => {}
         .Quit => d.quit = true
         .Settings => if d.has_settings { host.Worker.settings() }
         .Preview(rail, n) => d.preview = .Some(Preview { rail, value: n })
@@ -88,22 +90,31 @@ priv fn shell(d: Desktop, mut sh: ui.app.Shell<u64, Msg>) {
     } })
     sh.on_close(.Quit)
     sh.on_quit(.Quit)
+    if d.track.scrolling { sh.every("marquee", std.time.millis(16), .TitleFrame) }
     sh.every("media", std.time.millis(500), .TrackChanged)
     if d.track.playback_ticks > 0 { sh.every("playback", std.time.millis(25), .PlaybackTick) }
     if d.dispatch.active is .Some(_) { sh.every("reply", std.time.millis(40), .Poll) }
     else { sh.every("battery", std.time.millis(15000), .Check) }
 }
 
-priv fn desktop() -> u8 needs { ui.WindowHost, host.Worker, host.Frame, host.Media } {
+priv fn desktop() -> u8 needs { ui.WindowHost, host.Worker, host.Frame, host.Media, std.sys.Process } {
     host.Media.start()
     let runner = ui.app.Runner.open<u64, Msg>()
     defer runner.close()
-    let state = Desktop { has_settings: host.Worker.has_settings() == 1 }
+    let state = Desktop { has_settings: host.Worker.has_settings() == 1, animate_titles: title_motion() }
     start(mut state, .Read)
+    // The view owns text measurement. Only request frames while a title overflows.
+    let scrolling = false
     while !state.quit && runner.next(mut state, shell,
-        { _id, d, mut v => window(d, mut v, host.Frame.titlebar() == 1) },
+        { _id, d, mut v =>
+            let room = title_width(content_width(v.width()), d.track.stamp)
+            scrolling = d.animate_titles && v.measure_text(d.track.title, ui.Font.sized(15.0, ui.FACE_SEMIBOLD)) > room
+            window(d, mut v, host.Frame.titlebar() == 1)
+        },
         { mut d, move msg, mut _cmds => update(mut d, msg) }) {
         if runner.open_error_count() > 0 { return 2 }
+        state.track.scrolling = scrolling
+        if !scrolling || state.track.title_start == 0 { state.track.title_start = runner.now_ns() }
         refresh_image(mut state.track, runner.window_handle(1))
     }
     if runner.open_error_count() > 0 { 2 } else { 0 }

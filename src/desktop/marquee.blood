@@ -1,0 +1,54 @@
+namespace nothing
+
+priv const TITLE_GAP: f32 = 42.0
+priv const TITLE_HOLD_MS: u64 = 1500
+priv const TITLE_SPEED: f32 = 34.0
+
+// Read the desktop preference once, before opening the window. Not all
+// Linux desktops ship GSettings, so absence keeps the default behavior.
+priv fn title_motion() -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command("/usr/bin/gsettings")
+    cmd.args = ["get", "org.gnome.desktop.interface", "enable-animations"]
+    cmd.timeout_ns = 100000000
+    let result = std.sys.Process.run(cmd) ?? return true
+    result.stdout != "false\n"
+}
+
+priv fn metadata_width(width: f32) -> f32 {
+    // Narrow dock: subtract horizontal padding, transport, artwork and gaps.
+    if width >= 740.0 { 183.0 } else { width - (if width >= 395.0 { 236.0 } else { 170.0 }) }
+}
+
+priv fn title_width(width: f32, stamp: u32) -> f32 {
+    metadata_width(width) - (if (stamp & CAN_RAISE) != 0 { 20.0 } else { 0.0 })
+}
+
+priv fn title_offset(elapsed_ms: u64, text: f32, room: f32) -> f32 {
+    if text <= room { return 0.0 }
+    let travel = text-room
+    let end = (travel*1000.0/TITLE_SPEED).to_u64()
+    let wrap = ((room+TITLE_GAP)*1000.0/TITLE_SPEED).to_u64()
+    let phase = elapsed_ms % (2*TITLE_HOLD_MS+end+wrap)
+    if phase < TITLE_HOLD_MS { return 0.0 }
+    if phase < TITLE_HOLD_MS+end { return (phase-TITLE_HOLD_MS).to_f32()*TITLE_SPEED/1000.0 }
+    if phase < 2*TITLE_HOLD_MS+end { return travel }
+    travel + (phase-2*TITLE_HOLD_MS-end).to_f32()*TITLE_SPEED/1000.0
+}
+
+// Keep the entire shaped run intact, even when a glyph straddles the clip.
+// End alignment moves the strip left without moving the button hit area.
+priv fn marquee(mut v: ui.View<Msg>, text: str, font: ui.Font, room: f32, measured: f32, elapsed: u64, hover: bool) {
+    let offset = title_offset(elapsed, measured, room)
+    let clip = v.style(ui.Style { clip_children: true })
+    let style = v.style(ui.Style { font, color: .Some(ink(if hover { ACCENT } else { TEXT })), skip_text_measure: true })
+    let strip = 2.0*measured+TITLE_GAP
+    v.col("clip", ui.Box { w: .Fixed(room), h: .Fixed(20.0), style: clip }) { mut v =>
+        v.col("slide", ui.Box { w: .Fixed(strip-offset), h: .Fill, align: .End }) { mut v =>
+            v.row("strip", ui.Box { w: .Fixed(strip), h: .Fill, gap: TITLE_GAP }) { mut v =>
+                v.text_box("first", text, .Fixed(measured), .Fixed(20.0), style)
+                v.text_box("repeat", text, .Fixed(measured), .Fixed(20.0), style)
+            }
+        }
+    }
+    v.decorative()
+}

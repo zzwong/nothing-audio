@@ -1,0 +1,19 @@
+namespace nothing
+
+test "a matching title stays still, an overflowing title pauses at both ends" {
+    assert title_offset(3500, 162.0, 163.0) == 0.0
+    assert title_offset(3500, 163.0, 163.0) == 0.0
+    // 68 points of overflow, then a 60 point viewport and 42 point gap.
+    assert title_offset(1499, 128.0, 60.0) == 0.0
+    assert title_offset(2500, 128.0, 60.0) == 34.0
+    assert title_offset(3500, 128.0, 60.0) == 68.0
+    assert title_offset(4999, 128.0, 60.0) == 68.0
+    assert title_offset(6000, 128.0, 60.0) == 102.0
+    assert title_offset(8000, 128.0, 60.0) == 0.0
+}
+
+test "the player link reserves a stationary arrow outside the title" {
+    assert title_width(896.0, CAN_RAISE) == 163.0
+    assert title_width(896.0, 0) == 183.0
+    assert title_width(352.0, CAN_RAISE) == 162.0
+}
