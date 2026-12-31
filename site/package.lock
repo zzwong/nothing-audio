@@ -1,0 +1,66 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "ansi"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      commit: "e81cbcb1b714fe58b5f7105029795fb684385674"
+      hash: "blake3:6288eb46ff4aa7d3f93197f80cbd12d68df81f75f21918159efac4388dd7db5c"
+      path: "pkg/ansi"
+    }
+    LockedDep {
+      name: "html"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      commit: "e81cbcb1b714fe58b5f7105029795fb684385674"
+      hash: "blake3:c923c8d8fe4500e20c7ab678733633a1784e84b34169d542c1b66d4313fafcbf"
+      path: "pkg/html"
+    }
+    LockedDep {
+      name: "md"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.29"
+      commit: "e81cbcb1b714fe58b5f7105029795fb684385674"
+      hash: "blake3:525f7662d2a8cbae8e9ee50d2319262b7258c31085a122d614ae0a27917963f9"
+      path: "pkg/md"
+      deps: ["ansi", "html"]
+    }
+    LockedDep {
+      name: "motion"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.29"
+      commit: "e81cbcb1b714fe58b5f7105029795fb684385674"
+      hash: "blake3:e0fbc2433a88a72735f1f34e0edc7455e286ec71bb3fa415cb9e18f02223f40e"
+      path: "pkg/motion"
+    }
+    LockedDep {
+      name: "web"
+      url: "https://github.com/anomalyco/blood-web.git"
+      version: "0.1.0"
+      commit: "98c9d05c78384852852ad37d87c95b8115143d75"
+      hash: "blake3:e062f6e1dffabce12b27a1450286afe00e128e13a2762b3a1fb6b29f67453b87"
+      path: "pkg/web"
+      deps: ["motion"]
+    }
+    LockedDep {
+      name: "web.build"
+      url: "https://github.com/anomalyco/blood-web.git"
+      version: "0.1.0"
+      commit: "98c9d05c78384852852ad37d87c95b8115143d75"
+      hash: "blake3:4e69075ff578a2523c367c28711940f226bb1962539fd126a47c60c0d99363cc"
+      path: "pkg/web/build"
+      deps: ["web", "web.runtime"]
+      caps: [.Fs, .Stdio]
+    }
+    LockedDep {
+      name: "web.runtime"
+      url: "https://github.com/anomalyco/blood-web.git"
+      version: "0.1.0"
+      commit: "98c9d05c78384852852ad37d87c95b8115143d75"
+      hash: "blake3:a386b9c2297222b5107de88379c1bd9e05cd7604017a683123bfdd1876bab628"
+      path: "pkg/web/runtime"
+    }
+  ]
+}

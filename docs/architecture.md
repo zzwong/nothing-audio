@@ -45,10 +45,14 @@ Desktop only ─┬─ MPRIS               song metadata, transport, seeking
 
 The saved profile uses integer Hz, half-decibel steps and tenths of Q internally. The wire representation uses little-endian floating-point values. Before writing, the app compares the saved bands with the original draft source. The combined response is a model, not measured output. See [what was verified](compatibility.md).
 
+## Testing
+
+Run `tests/check.sh` in the checkout to build the app and test the protocol with a simulated BlueZ device. `tests/check.sh --ui` also exercises the desktop on an isolated X server with virtual audio outputs. `tests/wayland.sh` checks window controls in a private Mutter session. None requires a physical headset.
+
 ## Protocol references
 
 - [Model profiles and evidence](device-research.md) explain family differences, firmware restrictions and which features use a different command set.
 - [Nothing Toolbox protocol notes](https://github.com/marc-alexis-com/nothing-toolbox/blob/HEAD/docs/PROTOCOL.md) document framing and commands observed on the **B170**. The simulator does not establish that all writes work on the Pro.
 - [Nothing Ear PC’s Linux transport design](https://github.com/MR-1124/Nothing-Ear-PC/blob/HEAD/docs/linux/phases/phase-2/BLUETOOTH_BRIDGE.md) describes the BlueZ profile and UUID. This implementation uses sd-bus and Blood rather than its .NET bridge.
 - [BlueZ Profile API](https://bluez.readthedocs.io/en/latest/profile-api/) and [MPRIS Player interface](https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html) describe the two D-Bus interfaces.
-- [Switchblade](https://github.com/anomalyco/switchblade) and [Blood’s UI package](https://github.com/anomalyco/blood/tree/v0.0.28/pkg/ui) are the desktop references. [Stage](https://github.com/zzwong/omarchy-stage) inspired the distinction between media players and audio outputs.
+- [Switchblade](https://github.com/anomalyco/switchblade) and [Blood’s UI package](https://github.com/anomalyco/blood/tree/v0.0.29/pkg/ui) are the desktop references. [Stage](https://github.com/zzwong/omarchy-stage) inspired the distinction between media players and audio outputs.

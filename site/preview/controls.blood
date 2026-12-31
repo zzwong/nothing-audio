@@ -1,0 +1,116 @@
+namespace preview
+
+priv fn draw(s: State, mut v: web.View<Msg>) {
+    v.div(id: "console") { v =>
+        v.div(class: "device") { v =>
+            v.label { v => v.attr("for", "model"); v.text("Simulated device") }
+            v.select(key: "model", id: "model") { v =>
+                v.on_change { move id => .Model(move id) }
+                for id in MODELS {
+                    if headset.product(id) is .Some(p) { v.option(id, p.name.replace("Nothing ", ""), id == s.model) }
+                }
+            }
+            v.el("img") { v =>
+                v.attr("src", "images/${s.model}.png"); v.attr("alt", "")
+                v.attr("width", "166"); v.attr("height", "140")
+            }
+            v.div(key: "dial", id: "level", class: if s.muted { "muted" } else { "" }) { v =>
+                v.attr("style", "--level:${s.volume*270/100}deg")
+                v.on(web.POINTER_DOWN) { e => .Some(.Grab(e)) }
+                drag_handlers(mut v)
+                v.tag("output") { v => v.text("${s.volume}%") }
+            }
+            v.label { v => v.attr("for", "volume"); v.text("Volume") }
+            slider(mut v, "volume", "Volume", .Volume, s.volume, 0, 100, "${s.volume}%")
+            v.el("button", id: "mute", key: "mute") { v =>
+                v.on_click(.Mute); v.text(if s.muted { "Unmute" } else { "Mute" })
+            }
+        }
+        v.div(class: "settings") { v =>
+            if s.draft.is_empty() { sound(s, mut v) } else { editor(s, mut v) }
+        }
+    }
+}
+
+priv fn choice(mut v: web.View<Msg>, label: str, a: headset.Action, selected: bool) {
+    v.el("button", key: label) { v =>
+        v.attr("aria-pressed", if selected { "true" } else { "false" })
+        v.on_click(.Setting(a)); v.text(label)
+    }
+}
+
+priv fn option(mut v: web.View<Msg>, s: headset.Status, label: str, a: headset.Action) {
+    if headset.available(a, s) { choice(mut v, label, a, headset.selected(a, s)) }
+}
+
+priv fn toggle(mut v: web.View<Msg>, s: headset.Status, label: str, on: headset.Action, off: headset.Action) {
+    if !headset.available(on, s) { return }
+    let active = headset.selected(on, s)
+    v.el("button", key: label, role: "switch") { v =>
+        v.attr("aria-checked", if active { "true" } else { "false" })
+        v.on_click(.Setting(if active { off } else { on }))
+        v.text(label)
+    }
+}
+
+priv fn sound(state: State, mut v: web.View<Msg>) {
+    let s = state.device
+    v.div(key: "sound", id: "sound") { v =>
+        if headset.available(.Anc(.High), s) {
+            let cancel = !(s.anc is .Some(.Off) | .Some(.Transparency))
+            v.div(key: "noise") { v =>
+                v.tag("h3") { v => v.text("Noise control") }
+                v.div(id: "modes", class: "segments", role: "group", label: "Noise control") { v =>
+                    choice(mut v, "Cancellation", .Anc(state.strength), cancel)
+                    option(mut v, s, "Transparency", .Anc(.Transparency))
+                    option(mut v, s, "Off", .Anc(.Off))
+                }
+                if cancel && headset.available(.Anc(.Low), s) {
+                    v.div(class: "segments", role: "group", label: "Strength") { v =>
+                        option(mut v, s, "High", .Anc(.High))
+                        option(mut v, s, "Mid", .Anc(.Mid))
+                        option(mut v, s, "Low", .Anc(.Low))
+                        option(mut v, s, "Adaptive", .Anc(.Adaptive))
+                    }
+                }
+            }
+        }
+        v.div(class: "row") { v =>
+            v.tag("h3") { v => v.text("Equalizer") }
+            if headset.available(.Apply, s) {
+                v.el("button", key: "edit", id: "edit") { v => v.on_click(.Edit); v.text("Advanced EQ") }
+            }
+        }
+        v.div(id: "tuning", class: "segments", role: "group", label: "Presets") { v =>
+            if s.eq == .Some(.Advanced) {
+                v.text("Advanced EQ active")
+                v.button("bypass", "Return to presets", .Setting(.Bypass))
+            } else {
+                option(mut v, s, "Balanced", .Preset(.Balanced))
+                option(mut v, s, "Bass", .Preset(.Bass))
+                option(mut v, s, "Treble", .Preset(.Treble))
+                option(mut v, s, "Voice", .Preset(.Voice))
+                option(mut v, s, "Rock", .Listening(.Rock))
+                option(mut v, s, "Electronic", .Listening(.Electronic))
+                option(mut v, s, "Pop", .Listening(.Pop))
+                option(mut v, s, "Vocals", .Listening(.Vocals))
+                option(mut v, s, "Classical", .Listening(.Classical))
+            }
+        }
+        if headset.available(.Spatial(.Off), s) {
+            v.div(key: "space") { v =>
+                v.tag("h3") { v => v.text("Spatial audio") }
+                v.div(class: "segments", role: "group", label: "Spatial audio") { v =>
+                    option(mut v, s, "Off", .Spatial(.Off))
+                    option(mut v, s, "Fixed", .Spatial(.Fixed))
+                    option(mut v, s, "Head tracking", .Spatial(.Tracking))
+                }
+            }
+        }
+        v.div(class: "toggles") { v =>
+            toggle(mut v, s, "Wear detection", .Wear(true), .Wear(false))
+            toggle(mut v, s, "Low latency", .Latency(true), .Latency(false))
+            toggle(mut v, s, "Dual connection", .Dual(true), .Dual(false))
+        }
+    }
+}

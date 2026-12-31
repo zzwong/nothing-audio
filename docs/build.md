@@ -1,8 +1,18 @@
-# Build Nothing Audio for Linux
+# Install Nothing Audio for Linux
 
 [README](../README.md) · [Compatibility](compatibility.md) · [Testing](../CONTRIBUTING.md)
 
 The build targets **Linux x86-64**. The app uses Blood’s Linux window host, Vulkan and the system Bluetooth service. Build it as your normal user. The installer is optional.
+
+## Quick install
+
+Run this in a terminal as your desktop user. It checks the archive’s SHA-256, installs to `~/.local` and adds Nothing Audio to your app launcher. To update, close the app and run it again.
+
+```sh
+curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash
+```
+
+Pair one supported device in Bluetooth settings, launch Nothing Audio and select **Check again** if needed. Try `nothing-audio status` to read your settings in the terminal.
 
 ## Prebuilt release
 
@@ -41,16 +51,16 @@ git clone https://github.com/zzwong/nothing-audio.git
 cd nothing-audio
 ```
 
-## 2. Use Blood 0.0.28
+## 2. Use Blood 0.0.29
 
-If `blood --version` reports `0.0.28`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.28` adds the version pinned by [workspace.blood](../workspace.blood).
+If `blood --version` reports `0.0.29`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.29` adds the version pinned by [workspace.blood](../workspace.blood).
 
-Alternatively, from the repository root, unpack the [official Linux x86-64 toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.28) into the ignored build directory. These commands set `PATH` for the current shell only.
+Alternatively, from the repository root, unpack the [official Linux x86-64 toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.29) into the ignored build directory. These commands set `PATH` for the current shell only.
 
 ```sh
 mkdir -p .build/compiler
-curl -fLsS https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o .build/blood.tar.gz
-echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  .build/blood.tar.gz' | sha256sum -c - && \
+curl -fLsS https://github.com/anomalyco/blood/releases/download/v0.0.29/blood-0.0.29-linux-x86_64.tar.gz -o .build/blood.tar.gz
+echo '9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083  .build/blood.tar.gz' | sha256sum -c - && \
   tar -xzf .build/blood.tar.gz -C .build/compiler
 export PATH="$PWD/.build/compiler:$PATH"
 blood --version

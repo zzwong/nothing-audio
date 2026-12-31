@@ -10,8 +10,8 @@
 +    if (state == WL_POINTER_BUTTON_STATE_PRESSED && nb_decoration_press(s, ser, t, button)) return;
 +    if (button == 0x110u && state == WL_POINTER_BUTTON_STATE_RELEASED && !(s->ptr_buttons & (1u << UI_BUTTON_LEFT))) return;
      uint32_t btn = 0u;
-@@ -722,4 +725,6 @@
-     s->pending_full = false;
+@@ -1147,4 +1150,6 @@
+     s->pending_exact = false;
 +    nb_maximized = false;
      const uint32_t *st;
      wl_array_for_each(st, states) {

@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Install and update · Nothing Audio for Linux</title><link rel="stylesheet" href="/nothing-audio/assets/site.fdf4e95112b3.css"><meta name="color-scheme" content="dark"><link rel="canonical" href="https://zzwong.github.io/nothing-audio/build.html"><link rel="icon" type="image/svg+xml" href="mark.svg"></head><body><header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Nothing Audio</a><nav aria-label="Main"><a href="./#try">Try it</a><a href="device-research.html">Devices</a><a href="build.html" aria-current="page">Install</a><a href="cli.html">CLI</a><a href="compatibility.html">Help</a><a href="https://github.com/zzwong/nothing-audio">GitHub ↗</a></nav></header><main class="guide"><aside><nav aria-label="On this page"><strong>On this page</strong><a href="#quick-install">Quick install</a><a href="#prebuilt-release">Prebuilt release</a><a href="#1-install-the-dependencies">1. Install the dependencies</a><a href="#2-use-blood-0029">2. Use Blood 0.0.29</a><a href="#3-build-and-try-it">3. Build and try it</a><a href="#4-install-or-update">4. Install or update</a></nav></aside><article><h1 id="install-nothing-audio-for-linux">Install Nothing Audio for Linux</h1>
+<p><a href="./">Home</a> · <a href="compatibility.html">Compatibility</a> · <a href="architecture.html#testing">Testing</a></p>
+<p>The build targets <strong>Linux x86-64</strong>. The app uses Blood’s Linux window host, Vulkan and the system Bluetooth service. Build it as your normal user. The installer is optional.</p>
+<h2 id="quick-install">Quick install</h2>
+<p>Run this in a terminal as your desktop user. It checks the archive’s SHA-256, installs to <code>~/.local</code> and adds Nothing Audio to your app launcher. To update, close the app and run it again.</p>
+<pre><code class="language-sh">curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash</code></pre>
+<p>Pair one supported device in Bluetooth settings, launch Nothing Audio and select <strong>Check again</strong> if needed. Try <code>nothing-audio status</code> to read your settings in the terminal.</p>
+<h2 id="prebuilt-release">Prebuilt release</h2>
+<p>The <a href="https://github.com/zzwong/nothing-audio/releases/latest">Linux x86-64 download</a> requires glibc 2.38 or newer, libsystemd, Wayland client, xkbcommon, XCB and XCB RandR, HarfBuzz, FreeType and Fontconfig. The desktop needs Vulkan and a Wayland or X11 session. Use BlueZ for Bluetooth, <code>pactl</code> for outputs and volume, and curl and ImageMagick 7 for Spotify thumbnails.</p>
+<p>To inspect the installer before running it:</p>
+<pre><code class="language-sh">installer=$(mktemp)
+curl -fsSL https://zzwong.github.io/nothing-audio/install.sh -o &quot;$installer&quot;
+less &quot;$installer&quot;
+bash &quot;$installer&quot;
+rm -f &quot;$installer&quot;</code></pre>
+<p>Alternatively, download both the archive and its <code>.sha256</code> file from the same release. Run <code>sha256sum -c nothing-audio-v0.1.0-linux-x86_64.tar.gz.sha256</code> before extracting it. Run <code>./bin/nothing-audio --help</code> or <code>./install.sh</code> inside the extracted directory. Remove an installation with <code>~/.local/lib/nothing-audio/install.sh --remove</code>.</p>
+<h2 id="1-install-the-dependencies">1. Install the dependencies</h2>
+<p>On Fedora 44, the development packages and desktop tools are:</p>
+<pre><code class="language-sh">sudo dnf install git gcc clang lld systemd-devel dbus-devel wayland-devel \
+  libxcb-devel libxkbcommon-devel freetype-devel harfbuzz-devel fontconfig-devel \
+  curl unzip patch tar util-linux coreutils bluez pulseaudio-utils ImageMagick</code></pre>
+<p>For the desktop you also need a working Vulkan driver, a Wayland or X11 session and a running audio server. Fedora’s standard PipeWire setup uses <code>pipewire-pulseaudio</code>. Do not replace a working audio setup just to build this app.</p>
+<p>The desktop uses <code>/usr/bin/pactl</code> to read and change output levels. Cover art needs <code>/usr/bin/curl</code> and ImageMagick 7’s <code>/usr/bin/magick</code>. The optional <strong>Bluetooth settings</strong> shortcut appears when <code>/usr/bin/gnome-control-center</code> exists.</p>
+<p>If you do not have a checkout yet:</p>
+<pre><code class="language-sh">git clone https://github.com/zzwong/nothing-audio.git
+cd nothing-audio</code></pre>
+<h2 id="2-use-blood-0029">2. Use Blood 0.0.29</h2>
+<p>If <code>blood --version</code> reports <code>0.0.29</code>, skip to step 3. If you already use Blood’s toolchain manager, <code>blood toolchain install 0.0.29</code> adds the version pinned by <a href="https://github.com/zzwong/nothing-audio/blob/main/workspace.blood">workspace.blood</a>.</p>
+<p>Alternatively, from the repository root, unpack the <a href="https://github.com/anomalyco/blood/releases/tag/v0.0.29">official Linux x86-64 toolchain</a> into the ignored build directory. These commands set <code>PATH</code> for the current shell only.</p>
+<pre><code class="language-sh">mkdir -p .build/compiler
+curl -fLsS https://github.com/anomalyco/blood/releases/download/v0.0.29/blood-0.0.29-linux-x86_64.tar.gz -o .build/blood.tar.gz
+echo &#39;9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083  .build/blood.tar.gz&#39; | sha256sum -c - &amp;&amp; \
+  tar -xzf .build/blood.tar.gz -C .build/compiler
+export PATH=&quot;$PWD/.build/compiler:$PATH&quot;
+blood --version</code></pre>
+<p>Stop if the checksum fails. Keep the compiler next to its matching <code>std-store</code>.</p>
+<h2 id="3-build-and-try-it">3. Build and try it</h2>
+<pre><code class="language-sh">./build.sh
+.build/nothing-audio --help
+.build/nothing-audio desktop</code></pre>
+<p><code>./build.sh</code> runs <a href="https://github.com/zzwong/nothing-audio/blob/main/bootstrap.sh">bootstrap.sh</a> and produces <code>.build/nothing-audio</code> with the renderer linked in. Bootstrap fetches the Blood packages pinned in <a href="https://github.com/zzwong/nothing-audio/blob/main/tools/deps/package.lock">tools/deps/package.lock</a> and verifies the SHA-256 of <a href="https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1">wgpu-native v29.0.1.1</a>.</p>
+<p>Bootstrap prepares locked dependencies as local workspace members under <code>pkg/</code> for the static renderer and the Wayland patch. It leaves the compiler cache and application sources alone. After setup, you can work directly from the repository root:</p>
+<pre><code class="language-sh">./bootstrap.sh          # first checkout or after dependency or patch changes
+blood check
+blood test --release
+blood build --release   # produces ./nothing from the nothing.main entry point</code></pre>
+<p><code>--help</code> works without a headset. To try Bluetooth reads, pair and connect the headphones first, then run <code>.build/nothing-audio status</code>. See <a href="compatibility.html#troubleshooting">troubleshooting</a> if the app opens but controls are unavailable.</p>
+<h2 id="4-install-or-update">4. Install or update</h2>
+<pre><code class="language-sh">./install.sh
+~/.local/bin/nothing-audio --help</code></pre>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/.local/lib/nothing-audio/</code></td>
+<td>Executable, icon and license notices</td>
+</tr>
+<tr>
+<td><code>~/.local/bin/nothing-audio</code></td>
+<td>Symlink to the executable</td>
+</tr>
+<tr>
+<td><code>${XDG_DATA_HOME:-$HOME/.local/share}/applications/nothing-audio-for-linux.desktop</code></td>
+<td>Launcher entry</td>
+</tr>
+</tbody>
+</table></div>
+<p>If your shell cannot find <code>nothing-audio</code>, add <code>~/.local/bin</code> to <code>PATH</code>. If a different program already owns that name, run <code>.build/nothing-audio</code> directly instead. The installer will not replace another program’s command.</p>
+<p>To update, close the app, update the checkout and rerun <code>./build.sh &amp;&amp; ./install.sh</code>. To uninstall, run <code>./install.sh --remove</code> from the checkout. Uninstalling does not unpair the headphones, undo settings saved on them or remove the compiler.</p>
+</article></main><footer><span>Unofficial · Open source · MIT</span><nav aria-label="More"><a href="architecture.html">How it works</a><a href="licenses.txt">Licenses</a><a href="compatibility.html#privacy-and-audio-routing">Privacy</a><a href="https://github.com/zzwong/nothing-audio/issues/new?template=device.yml">Report a device ↗</a></nav></footer></body></html>

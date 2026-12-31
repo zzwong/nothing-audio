@@ -1,0 +1,58 @@
+#console { display:grid; grid-template-columns:minmax(235px,28%) 1fr; gap:clamp(18px,3vw,34px); border:1px solid var(--edge); border-radius:22px; padding:18px; background:#19191c; font-size:14px }
+#console button { font-weight:550; line-height:1.25 }
+#console input { accent-color:var(--red) }
+.device { display:flex; align-items:center; flex-direction:column; justify-content:space-between; gap:9px; background:#e7e6df; color:#202023; border-radius:15px; padding:22px 12px; color-scheme:light }
+.device label { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.08em }
+.device select { color:inherit; font-weight:650; font-size:1.06rem; background:#d8d7d1; padding:.45rem; max-width:100% }
+.device :focus-visible { outline-color:#222 }
+.device img { object-fit:contain; max-width:100% }
+#level { cursor:ns-resize; touch-action:none; user-select:none; width:136px; aspect-ratio:1; display:grid; place-items:center; position:relative; border-radius:50%; background:conic-gradient(from 225deg,#e3392b var(--level, 173deg), #a2a299 0 270deg,transparent 0) }
+#level::before { position:absolute; content:''; inset:4px; background:#e7e6df; border-radius:inherit }
+#level output { position:relative; display:grid; place-items:center; border-radius:inherit; background:#29292d; box-shadow:0 2px 2px #0004, inset 0 0 0 5px #101013; width:81%; height:81%; color:white; font-size:1.25rem; font-weight:650 }
+#level.muted { filter:grayscale(1) }
+#console #volume { width:78%; accent-color:#db3526 }
+#mute { border-radius:24px; min-width:6rem }
+.settings { align-self:center; padding:8px 8px 8px 0; min-width:0 }
+.settings h3 { font-weight:600; font-size:1.1rem; margin:0; letter-spacing:0 }
+.settings p { margin:.7rem 0 }
+.row, .toggles button { display:flex; align-items:center; justify-content:space-between; gap:.4rem }
+.segments { margin-top:11px; display:flex; flex-wrap:wrap; gap:5px }
+.segments button { flex:1 0 auto; padding:.6rem .75rem; font-size:.86rem; border:1px solid transparent; color:#cfcfd5; background:#26262b }
+.segments button:hover { background:#37373c }
+.segments button[aria-pressed=true] { color:var(--ink); background:#44444a }
+#modes button, #tuning button { min-height:58px }
+#modes button[aria-pressed=true], #tuning button[aria-pressed=true] { color:white; background:#392423; border-color:var(--red) }
+#sound > * + * { margin-top:20px }
+.toggles { border-top:1px solid var(--edge); padding-top:10px }
+.toggles button { min-height:42px; width:100%; background:none; padding:0 }
+.toggles button:hover { color:#ff9387 }
+.toggles button::after { content:''; width:42px; height:24px; border-radius:20px; background:radial-gradient(circle at 12px 12px,white 8px,transparent 8.5px),#44444a }
+.toggles button[aria-checked=true]::after { background:radial-gradient(circle at 30px 12px,white 8px,transparent 8.5px),#e63829 }
+#tuning { align-items:center; justify-content:space-between }
+#plot { position:relative; height:246px; margin:22px 14px 20px 44px; background:linear-gradient(#38383c 1px,transparent 1px) 0 0/100% 25%, linear-gradient(90deg,#2d2d32 1px,transparent 1px) 0 0/10% 100%,#202024; border-bottom:1px solid #38383c }
+#plot svg { width:100%; height:100%; overflow:hidden }
+#curve { stroke:var(--red); stroke-width:2; fill:none; vector-effect:non-scaling-stroke }
+#plot span { position:absolute; right:calc(100% + 7px); font:12px ui-monospace,monospace; white-space:nowrap; color:var(--muted) }
+#plot span:first-of-type { top:-6px } #plot span:nth-of-type(2) { top:calc(50% - 6px) } #plot span:last-of-type { bottom:-6px }
+#plot button { position:absolute; background:transparent; transform:translate(-50%,-50%); padding:8px; border-radius:50%; touch-action:none; cursor:grab }
+#plot button::before { display:block; content:''; border:2px solid var(--red); width:11px; height:11px; border-radius:50%; background:#17171a }
+#plot button[aria-pressed=true] { z-index:1 }
+#plot button[aria-pressed=true]::before { background:white; box-shadow:0 0 0 4px #ff68584d }
+#parameters { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:1.5rem 0 }
+#parameters label { display:grid; gap:4px; min-width:0; color:var(--muted) }
+#parameters output { font:600 .95rem ui-monospace,monospace; color:white }
+#parameters input { width:100%; margin:0 }
+@media(max-width:760px){
+  #console { grid-template-columns:1fr; padding:10px; gap:8px }
+  .settings { padding:8px }
+  .device { display:grid; grid-template-columns:1fr 1fr; justify-items:center; padding:14px 10px; gap:6px }
+  .device select { grid-row:2; grid-column:1 / -1 }
+  .device label:first-child { grid-column:1 / -1 }
+  .device img { grid-row:3 / 6; height:105px }
+  #level { width:80px } #level output { font-size:.9rem }
+  #mute { grid-column:2; padding:.35rem .75rem }
+  #plot { height:185px; margin-left:35px }
+  .segments button { font-size:.8rem; padding:.55rem .4rem }
+  #tuning button { flex-basis:35%; min-height:42px }
+  #parameters { gap:8px; font-size:.8rem } #parameters output { font-size:.78rem }
+}

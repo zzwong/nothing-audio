@@ -1,0 +1,68 @@
+namespace preview
+
+@derive(web.Wire, Default)
+pub struct Tables { nothing: str = "", cmf: str = "" }
+priv struct Row { cells: Vec<str>, search: str }
+pub struct Catalog { nothing: Vec<Row>, cmf: Vec<Row>, query: str = "" }
+
+priv fn rows(brand: str, table: str) -> Vec<Row> {
+    let result: Vec<Row> = []
+    for line in std.text.lines(table) {
+        if !line.starts_with("| ") || line.starts_with("| ---") { continue }
+        let fields = line.split("|")
+        if fields.len() != 9 { continue }
+        let cells = [fields[i].trim().clone() for i in 1..8]
+        let search = std.text.ascii_lower_str("$brand ${cells[0]} ${cells[1]}")
+        result.push(Row { cells: move cells, search: move search })
+    }
+    result
+}
+
+priv fn catalog_init(move data: Tables) -> Catalog {
+    Catalog { nothing: rows("Nothing", data.nothing), cmf: rows("CMF", data.cmf) }
+}
+
+priv fn filter(mut s: Catalog, move query: str, mut _cmds: web.Cmds<str>) {
+    s.query = move query
+}
+
+priv fn table(mut v: web.View<str>, brand: str, data: Vec<Row>, terms: Vec<str>) -> u64 {
+    let matches: Vec<u64> = []
+    for i in 1..data.len() {
+        let hit = for term in terms { if !data[i].search.contains(term) { break false } } else { true }
+        if hit { matches.push(i) }
+    }
+    let id = std.text.ascii_lower_str(brand)
+    if !matches.is_empty() {
+        v.h2(id: id, key: id) { v => v.text(brand) }
+        v.div(class: "table", key: brand) { v =>
+            v.attr("tabindex", "0")
+            v.table(label: brand) { v =>
+                v.thead { v => v.tr { v => for cell in data[0].cells { v.th { v => v.text(cell) } } } }
+                v.tbody { v =>
+                    for i in matches {
+                        v.tr(key: data[i].cells[1]) { v => for cell in data[i].cells { v.td { v => v.text(cell) } } }
+                    }
+                }
+            }
+        }
+    }
+    matches.len()
+}
+
+priv fn catalog_draw(s: Catalog, mut v: web.View<str>) {
+    v.el("input", id: "find", key: "search", label: "Find a model or product ID") { v =>
+        v.attr("type", "search")
+        v.attr("placeholder", "Find a model or product ID, e.g. Ear (2) or B192")
+        v.value(s.query)
+        v.on(web.INPUT) { e => .Some(e.value.clone()) }
+    }
+    let terms = std.text.ascii_lower_str(s.query.trim()).split(" ")
+    let n = table(mut v, "Nothing", s.nothing, terms)
+    let m = table(mut v, "CMF", s.cmf, terms)
+    if n+m == 0 { v.p(role: "status") { v => v.text("No matching model. Try a shorter name or the product ID.") } }
+}
+
+pub fn catalog(nothing: str, cmf: str) -> web.App<Catalog, str, Tables> {
+    web.App.from("catalog", catalog_init, catalog_draw, filter).with(Tables { nothing: nothing.clone(), cmf: cmf.clone() })
+}

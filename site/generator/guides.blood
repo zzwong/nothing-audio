@@ -1,0 +1,59 @@
+namespace site
+
+// Convert repository links in the rendered HTML only, leaving the Markdown
+// directly usable on GitHub. Links to source files still go to the repository.
+priv fn article(source: str) -> str {
+    let html = md.to_html(source)
+    for slug in GUIDES { html = html.replace("href=\"$slug.md", "href=\"$slug.html") }
+    html = html.replace("href=\"../README.md\">README", "href=\"./\">Home")
+    html = html.replace("../CONTRIBUTING.md#report-a-device", "$REPO/issues/new?template=device.yml")
+    html = html.replace("../CONTRIBUTING.md", "architecture.html#testing")
+    html = html.replace("../omarchy/README.md", "compatibility.html#omarchy")
+    html = html.replace("href=\"../", "href=\"$REPO/blob/main/")
+    html = html.replace("<table>", "<div class=\"table\" tabindex=\"0\"><table>")
+    html.replace("</table>", "</table></div>")
+}
+
+priv fn guide(mut s: web.build.Site, slug: str, css: str, wasm: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let source = std.sys.Fs.read_text("../docs/$slug.md")?
+    let title = match slug {
+        "build" => "Install and update", "device-research" => "Supported devices", "cli" => "CLI reference",
+        "compatibility" => "Compatibility and troubleshooting", _ => "How it works"
+    }
+    let route = "/$slug.html"
+    let full_title = "$title · Nothing Audio for Linux"
+    let head = web.Head { title: full_title, styles: [css.clone()],
+        icons: web.Icons { svg: "mark.svg" }, color_scheme: "dark", canonical: s.canonical(route) }
+    let html = article(source)
+    s.add_page(route, head) { v =>
+        header(mut v, slug)
+        v.main(class: "guide") { v =>
+            v.tag("aside") { v =>
+                v.el("nav", label: "On this page") { v =>
+                    v.tag("strong") { v => v.text("On this page") }
+                    for line in std.text.lines(html) {
+                        if !line.starts_with("<h2 id=\"") { continue }
+                        let id = line.split_once("\"") ?? continue
+                        let heading = id.after.split_once("\">") ?? continue
+                        let label = heading.after.split_once("</h2>") ?? continue
+                        link(mut v, "#${heading.before}", label.before)
+                    }
+                }
+            }
+            v.tag("article") { v =>
+                if slug == "device-research" { devices(mut v, source, wasm) }
+                else { v.html(web.Html.trusted(html)) }
+            }
+        }
+        footer(mut v)
+    }
+}
+
+priv fn devices(mut v: web.View<()>, source: str, wasm: str) {
+    let intro = source.split_once("## Nothing\n") ?? return
+    let rest = intro.after.split_once("## Reading the tables") ?? return
+    let tables = rest.before.split_once("## CMF\n") ?? return
+    v.html(web.Html.trusted(article(intro.before)))
+    v.mount(preview.catalog(tables.before, tables.after), src: wasm, boot: .Visible)
+    v.html(web.Html.trusted(article("## Reading the tables${rest.after}")))
+}

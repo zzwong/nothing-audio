@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Compatibility and troubleshooting · Nothing Audio for Linux</title><link rel="stylesheet" href="/nothing-audio/assets/site.fdf4e95112b3.css"><meta name="color-scheme" content="dark"><link rel="canonical" href="https://zzwong.github.io/nothing-audio/compatibility.html"><link rel="icon" type="image/svg+xml" href="mark.svg"></head><body><header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Nothing Audio</a><nav aria-label="Main"><a href="./#try">Try it</a><a href="device-research.html">Devices</a><a href="build.html">Install</a><a href="cli.html">CLI</a><a href="compatibility.html" aria-current="page">Help</a><a href="https://github.com/zzwong/nothing-audio">GitHub ↗</a></nav></header><main class="guide"><aside><nav aria-label="On this page"><strong>On this page</strong><a href="#which-headphones-work">Which headphones work?</a><a href="#advanced-eq">Advanced EQ</a><a href="#privacy-and-audio-routing">Privacy and audio routing</a><a href="#omarchy">Omarchy</a><a href="#troubleshooting">Troubleshooting</a></nav></aside><article><h1 id="compatibility-and-troubleshooting">Compatibility and troubleshooting</h1>
+<p><a href="./">Home</a> · <a href="cli.html">CLI</a> · <a href="https://github.com/zzwong/nothing-audio/issues/new?template=device.yml">Report a device</a></p>
+<h2 id="which-headphones-work">Which headphones work?</h2>
+<p>See the <a href="device-research.html">27 product IDs and their available controls</a> for Nothing Headphone, Nothing Ear, CMF Headphone, Buds, Clip and Neckband models. All profiles are experimental. Only one matching device may be connected at a time.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Evidence</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Headset reads</td>
+<td>A physical B192 on firmware <code>1.0.1.43</code> returned battery, firmware, noise control, wear detection, EQ preset, advanced EQ mode, spatial mode, latency and dual connection.</td>
+<td>One unit and firmware version. The advanced EQ slot was empty.</td>
+</tr>
+<tr>
+<td>Profile coverage</td>
+<td>All 27 IDs exercised through a simulated BlueZ peer.</td>
+<td>No physical pairing or control tests on the other 26 IDs.</td>
+</tr>
+<tr>
+<td>Headset writes</td>
+<td>Simulated BlueZ device with acknowledgments, readback, refused changes and timeouts.</td>
+<td>Not yet confirmed on a physical headset. No claims about audible results or persistence after power cycling.</td>
+</tr>
+<tr>
+<td>Desktop</td>
+<td>Fedora 44 x86-64; window and input exercised under X11 and GNOME’s Mutter Wayland compositor.</td>
+<td>No other distribution or CPU architecture verified.</td>
+</tr>
+<tr>
+<td>Playback</td>
+<td>Read real Spotify metadata and artwork. Tested transport and seeking with virtual players.</td>
+<td>MPRIS features vary by player.</td>
+</tr>
+<tr>
+<td>Volume and mute</td>
+<td>Read the real Bluetooth output and codec. Tested changes with two isolated PipeWire sinks.</td>
+<td>Requires a unique matching Bluetooth sink and <code>pactl</code>.</td>
+</tr>
+<tr>
+<td><a href="compatibility.html#omarchy">Omarchy</a></td>
+<td>Plugin manifest validated against the upstream schema.</td>
+<td>Not tested in a live Omarchy shell.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The app does not pair devices, update firmware, switch audio codecs, or replace every feature in Nothing X. A separate bass-boost query did not respond on the test unit. <strong>Bass</strong> is an EQ preset, not a bass-boost slider.</p>
+<h2 id="advanced-eq">Advanced EQ</h2>
+<p>The editor targets B170 and B192 only. <strong>Only Apply to headphones sends the draft.</strong> The preview graph models eight peaking filters at 44.1 kHz. The points show individual gains; the line shows the combined response. Overlapping filters can move the line away from a point. The graph is not a measurement or live audio processing.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Range</th>
+<th>How to adjust</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frequency</td>
+<td>20 Hz–20 kHz</td>
+<td>Drag a point sideways. Centers cannot cross neighboring bands. Use −/+ for 1 Hz steps.</td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>−6 to +6 dB</td>
+<td>Drag vertically. Each step is 0.5 dB.</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>0.1–10.0</td>
+<td>Drag the number or use −/+ for 0.1 steps. Higher Q narrows the affected range.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The editor accepts an empty slot or a compatible eight-band curve. It will not convert an unrecognized curve or a custom preset. Take note of your original settings before experimenting. On Apply, the app rereads the saved bands and refuses a stale draft if those bands differ. It then requests the write and checks the returned bands and advanced mode.</p>
+<p><strong>Return to presets</strong> requests that the headset disable advanced mode. It does not restore a curve overwritten by an earlier Apply. Undo is for unsaved edits only. Drafts are not persisted across closing the window or disconnecting the headphones.</p>
+<h2 id="privacy-and-audio-routing">Privacy and audio routing</h2>
+<ul>
+<li>Headset control uses local BlueZ services. The desktop does not install a daemon or require a Nothing account.</li>
+<li>The desktop reads local MPRIS metadata, including track title, artist, duration, position and artwork URL. <strong>Source</strong> selects the app the playback buttons control. <strong>Automatic</strong> prefers playing sessions over paused ones, with Spotify winning a tie. Selecting an app does not start playback. Selection returns to Automatic when the player disappears or the desktop restarts.</li>
+<li>If the player advertises MPRIS <code>CanRaise</code>, click its title or artwork to request that it show its window. Some browsers and window managers do not support bringing a player forward.</li>
+<li><strong>Output</strong> changes the system default using <code>pactl set-default-sink</code>. Your session manager decides whether existing streams follow. The desktop never moves individual streams or changes the default on startup.</li>
+<li>Cover art is the desktop’s network feature. For a matching <code>https://i.scdn.co/image/</code> URL, the desktop can request the JPEG from Spotify’s CDN. This discloses the image request and network address to the CDN. The app keeps the decoded image in memory. It does not follow redirects, read local artwork paths or download audio. The CLI does not start the artwork loader.</li>
+<li>The volume dial and mute button address the Bluetooth sink, not the displayed player or system default. The codec label reports what PipeWire negotiated. The app does not alter your codec preference.</li>
+</ul>
+<h2 id="omarchy">Omarchy</h2>
+<p>The optional <a href="https://github.com/zzwong/nothing-audio/tree/main/omarchy">Quickshell widget</a> shows the aggregate BlueZ battery level. It needs <code>nothing-audio</code> on your bar’s <code>PATH</code>. From the checkout, run <code>omarchy plugin validate ./omarchy</code> and review the plugin before enabling it. Left-click opens the desktop and right-click refreshes the reading. The widget is experimental and is not enabled by the installer.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<h3 id="the-window-says-the-headphones-are-disconnected">The window says the headphones are disconnected</h3>
+<p>Connect one of the <a href="device-research.html">listed devices</a> in system Bluetooth settings. If shown, <strong>Bluetooth settings</strong> opens GNOME’s Bluetooth panel. Select <strong>Check again</strong>, or wait for the next connection check. The window checks BlueZ about every 15 seconds. If two matching units are connected, disconnect one.</p>
+<h3 id="a-bud-or-case-is-missing">A bud or case is missing</h3>
+<p>A dash means the device did not report that component. A <code>+</code> after a percentage means charging. Open the case or wake the buds and use <strong>Refresh</strong>. The periodic BlueZ check updates the overall percentage, not the individual parts.</p>
+<h3 id="battery-works-but-settings-do-not">Battery works but settings do not</h3>
+<p><code>nothing-audio battery</code> and <code>nothing-audio status</code> use different paths. The first needs BlueZ only. The second requires a session bus and a separate control connection. Run it as the logged-in desktop user. Close other headphone companion apps, wait a moment and try <code>nothing-audio status</code> again. If the model is unrecognized, <a href="https://github.com/zzwong/nothing-audio/issues/new?template=device.yml">report the device</a> rather than trying a write.</p>
+<h3 id="a-change-was-not-confirmed">A change was not confirmed</h3>
+<p>Select <strong>Refresh</strong> or run <code>nothing-audio status</code>. Check the actual value before repeating a command. The app never automatically replays a pending write after reconnecting. Use Refresh after physical button changes as well: the desktop does not keep an open settings stream.</p>
+<h3 id="the-volume-dial-elapsed-time-or-artwork-is-missing">The volume dial, elapsed time or artwork is missing</h3>
+<ul>
+<li>Check <code>pactl list short sinks</code> for the Bluetooth output. The dial is hidden if no unique match is available. Avoid posting the raw list; sink names can contain Bluetooth addresses.</li>
+<li>A seekable timeline requires a player with a usable track ID, duration, position and <code>CanSeek</code>. The timeline can be read-only. A paused browser can appear if no player is playing.</li>
+<li>Artwork is optional. A record icon is expected for unsupported URLs or if curl, ImageMagick or the network is unavailable.</li>
+</ul>
+<h3 id="the-executable-builds-but-the-desktop-will-not-open">The executable builds but the desktop will not open</h3>
+<p>Run <code>.build/nothing-audio --help</code> and then <code>.build/nothing-audio desktop</code> from a terminal inside your graphical session. Check that a working Vulkan driver and the <a href="build.html">desktop development headers</a> were present when building.</p>
+</article></main><footer><span>Unofficial · Open source · MIT</span><nav aria-label="More"><a href="architecture.html">How it works</a><a href="licenses.txt">Licenses</a><a href="compatibility.html#privacy-and-audio-routing">Privacy</a><a href="https://github.com/zzwong/nothing-audio/issues/new?template=device.yml">Report a device ↗</a></nav></footer></body></html>

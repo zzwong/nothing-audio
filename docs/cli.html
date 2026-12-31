@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CLI reference · Nothing Audio for Linux</title><link rel="stylesheet" href="/nothing-audio/assets/site.fdf4e95112b3.css"><meta name="color-scheme" content="dark"><link rel="canonical" href="https://zzwong.github.io/nothing-audio/cli.html"><link rel="icon" type="image/svg+xml" href="mark.svg"></head><body><header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Nothing Audio</a><nav aria-label="Main"><a href="./#try">Try it</a><a href="device-research.html">Devices</a><a href="build.html">Install</a><a href="cli.html" aria-current="page">CLI</a><a href="compatibility.html">Help</a><a href="https://github.com/zzwong/nothing-audio">GitHub ↗</a></nav></header><main class="guide"><aside><nav aria-label="On this page"><strong>On this page</strong><a href="#read-without-changing-settings">Read without changing settings</a><a href="#change-settings">Change settings</a><a href="#json">JSON</a><a href="#exit-codes">Exit codes</a></nav></aside><article><h1 id="nothing-audio-reference"><code>nothing-audio</code> reference</h1>
+<p><a href="./">Home</a> · <a href="build.html">Build</a> · <a href="compatibility.html#troubleshooting">Troubleshooting</a></p>
+<p>Use <code>.build/nothing-audio</code> before installation. Run commands as your desktop user, not with <code>sudo</code>.</p>
+<h2 id="read-without-changing-settings">Read without changing settings</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nothing-audio</code> or <code>nothing-audio desktop</code></td>
+<td>Open the desktop window.</td>
+</tr>
+<tr>
+<td><code>nothing-audio --help</code></td>
+<td>Show the command summary without contacting Bluetooth.</td>
+</tr>
+<tr>
+<td><code>nothing-audio battery</code></td>
+<td>Read connection and battery state through BlueZ. Does not request a serial connection.</td>
+</tr>
+<tr>
+<td><code>nothing-audio status</code></td>
+<td>Open a short control session, verify the model and read the current settings.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use <code>battery</code> for periodic status bars; it reads only the aggregate percentage from BlueZ. Use <code>status</code> for a product ID, a model name and individual earbud and case levels. Reserve <code>status</code> for explicit refreshes: the headphones can refuse a second control connection while another client is active.</p>
+<h2 id="change-settings">Change settings</h2>
+<p>These commands can change settings stored on the headphones. Hardware readback of writes is <strong>not yet verified</strong>. Check <code>status</code> first and note the original value.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Accepted values</th>
+<th>Desktop label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nothing-audio anc VALUE</code></td>
+<td><code>low</code>, <code>mid</code>, <code>high</code>, <code>adaptive</code>, <code>transparency</code>, <code>off</code></td>
+<td>Noise control</td>
+</tr>
+<tr>
+<td><code>nothing-audio eq VALUE</code></td>
+<td><code>balanced</code>, <code>bass</code>, <code>treble</code>, <code>voice</code> <strong>or</strong> <code>rock</code>, <code>electronic</code>, <code>pop</code>, <code>vocals</code>, <code>classical</code>, depending on the <a href="device-research.html">model</a></td>
+<td>Equalizer</td>
+</tr>
+<tr>
+<td><code>nothing-audio spatial VALUE</code></td>
+<td><code>off</code>, <code>fixed</code>, <code>tracking</code>, <code>concert</code>, <code>theatre</code> (model dependent)</td>
+<td>Spatial audio</td>
+</tr>
+<tr>
+<td><code>nothing-audio wear VALUE</code></td>
+<td><code>on</code>, <code>off</code></td>
+<td>Wear detection</td>
+</tr>
+<tr>
+<td><code>nothing-audio latency VALUE</code></td>
+<td><code>on</code>, <code>off</code></td>
+<td>Low latency</td>
+</tr>
+<tr>
+<td><code>nothing-audio dual VALUE</code></td>
+<td><code>on</code>, <code>off</code></td>
+<td>Dual connection</td>
+</tr>
+</tbody>
+</table></div>
+<p>The app reads the settings first, skips an already selected value, and checks the state again. If a write cannot be confirmed, run <code>nothing-audio status</code> instead of blindly retrying. A missing acknowledgment does not mean the change failed.</p>
+<p>Use the <a href="compatibility.html#advanced-eq">Advanced EQ editor</a> for saved curves. The <code>apply-curve</code> and <code>bypass-curve</code> arguments are internal desktop operations, not a stable scripting interface. Volume, mute, playback and seeking belong to the desktop, not the Bluetooth CLI.</p>
+<h2 id="json">JSON</h2>
+<p>Append <code>--json</code> <strong>last</strong> to a read or settings command. The following example is from the simulated B192 in <a href="https://github.com/zzwong/nothing-audio/blob/main/tests/bluez.py">the test suite</a>:</p>
+<pre><code class="language-sh">nothing-audio status --json</code></pre>
+<pre><code class="language-json">{
+  &quot;connected&quot;: true,
+  &quot;battery&quot;: 74,
+  &quot;model&quot;: &quot;B192&quot;,
+  &quot;name&quot;: &quot;Nothing Headphone (1) Pro&quot;,
+  &quot;left&quot;: -1,
+  &quot;right&quot;: -1,
+  &quot;case_battery&quot;: -1,
+  &quot;charging&quot;: 0,
+  &quot;wear&quot;: &quot;on&quot;,
+  &quot;anc&quot;: &quot;high&quot;,
+  &quot;eq&quot;: &quot;balanced&quot;,
+  &quot;spatial&quot;: &quot;off&quot;,
+  &quot;latency&quot;: &quot;off&quot;,
+  &quot;dual&quot;: &quot;off&quot;,
+  &quot;firmware&quot;: &quot;1.0.1.43&quot;,
+  &quot;bands&quot;: [],
+  &quot;editable&quot;: true,
+  &quot;error&quot;: &quot;&quot;
+}</code></pre>
+<ul>
+<li><code>connected</code> reports the Bluetooth connection. It can be <code>true</code> while controls are unavailable. Check the exit code and <code>error</code> as well.</li>
+<li><code>battery</code> is a percentage or <code>-1</code> if unavailable. <code>battery --json</code> intentionally leaves <code>model</code> and <code>firmware</code> empty, feature values <code>unknown</code> and <code>editable</code> false.</li>
+<li><code>name</code> comes from the product ID, not a personal Bluetooth nickname. <code>left</code>, <code>right</code> and <code>case_battery</code> are separate percentages, or <code>-1</code> when absent. In <code>charging</code>, bit masks 4, 8, 16 and 64 indicate left, right, case and single-device charging. A <code>+</code> after a percentage means charging.</li>
+<li><code>wear</code> is the auto-pause preference, not a live sensor reading. <code>eq</code> may also be <code>custom</code> or <code>advanced</code>.</li>
+<li><code>editable</code> says whether the saved EQ slot is recognized. An empty <code>bands</code> array alone does not establish support. Band fields are <code>hz</code>, <code>half_db</code> (half-decibel steps) and <code>q10</code> (tenths of Q).</li>
+<li><code>error</code> is human-readable. Do not depend on its exact wording or on JSON field order.</li>
+</ul>
+<p>Example for a bar that should disappear when disconnected or when battery data is missing:</p>
+<pre><code class="language-sh">if state=$(nothing-audio battery --json); then
+    printf &#39;%s\n&#39; &quot;$state&quot; | jq -r &#39;select(.connected and .battery &gt;= 0) | &quot;\(.battery)%&quot;&#39;
+fi</code></pre>
+<h2 id="exit-codes">Exit codes</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Command completed, including a battery query with no percentage available.</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Device, transport or readback error. With <code>--json</code>, inspect <code>error</code> on stdout.</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Invalid arguments or window creation failure. Usage errors go to stderr, not JSON.</td>
+</tr>
+</tbody>
+</table></div>
+</article></main><footer><span>Unofficial · Open source · MIT</span><nav aria-label="More"><a href="architecture.html">How it works</a><a href="licenses.txt">Licenses</a><a href="compatibility.html#privacy-and-audio-routing">Privacy</a><a href="https://github.com/zzwong/nothing-audio/issues/new?template=device.yml">Report a device ↗</a></nav></footer></body></html>

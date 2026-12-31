@@ -1,0 +1,40 @@
+namespace preview
+
+test "switching devices changes controls and discards draft state" {
+    let demo = web.TestApp.new(app(), Props {})?
+    assert demo.render_html().contains("Advanced EQ")
+    demo.send(.Edit)
+    demo.send(.Model("B185"))
+    let buds = demo.render_html()
+    assert buds.contains("Classical") && !buds.contains("Advanced EQ") && !buds.contains("Wear detection")
+    assert demo.state().draft.is_empty()
+    demo.send(.Model("B174"))
+    assert !demo.render_html().contains("Noise control")
+    demo.send(.Setting(.Anc(.Low)))
+    assert demo.state().device.anc != .Some(.Low)
+}
+
+test "EQ clamps edits and applies only to the preview" {
+    let demo = web.TestApp.new(app(), Props {})?
+    demo.send(.Edit)
+    demo.send(.Adjust(.Hz, 100000))
+    demo.send(.Adjust(.Gain, 22))
+    assert demo.state().draft[4].hz == 2499 && demo.state().draft[4].half_db == 12
+    demo.send(.Cancel)
+    demo.send(.Edit)
+    assert demo.state().draft == headset.flat_curve()
+    demo.send(.Nudge(1, 1, -1))
+    demo.send(.Apply)
+    assert demo.state().device.eq == .Some(.Advanced)
+    demo.send(.Edit)
+    assert demo.state().draft[1].hz == 101 && demo.state().draft[1].half_db == -1
+}
+
+test "device search accepts model names and alternate IDs" {
+    let data = Tables { cmf: "| Model | ID | ANC | EQ | Spatial | Wear | Dual |\n| Buds Pro 2 | B172, B187, B195 | Full | Listening | Fixed | Yes | Yes |" }
+    let demo = web.TestApp.new(catalog("", ""), data)?
+    demo.send("cmf b187")
+    assert demo.render_html().contains("Buds Pro 2")
+    demo.send("B192")
+    assert demo.render_html().contains("No matching model")
+}

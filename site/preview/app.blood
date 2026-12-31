@@ -1,0 +1,135 @@
+namespace preview
+
+@derive(Default, web.Wire)
+pub struct Props { model: str = "B192" }
+
+pub struct State {
+    pub device: headset.Status
+    pub model: str
+    pub volume: i32 = 64
+    pub muted: bool = false
+    pub strength: headset.Anc = .High
+    pub draft: Vec<headset.Band> = []
+    pub selected: u64 = 4
+    drag: Option<Drag> = .None
+}
+
+@derive(Copy)
+priv enum Drag { Dial(i32, f32, i32), Band(i32, u64) }
+@derive(Copy)
+pub enum Parameter { Hz, Gain, Quality, Volume }
+pub enum Msg {
+    Model(str), Setting(headset.Action), Mute, Edit, Cancel, Apply, Flat,
+    Select(u64), Adjust(Parameter, i32), Nudge(u64, i32, i32),
+    Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), Move(web.PointerEvent), Release(i32)
+}
+
+pub const MODELS: [str; 5] = ["B192", "B155", "B174", "B185", "B164"]
+
+priv fn init(move p: Props) -> State {
+    let model = "B192"
+    for id in MODELS { if id == p.model { model = id.clone() } }
+    let device = headset.Status {
+        model: .Some(model.clone()), connected: true, wear: .Some(true), dual: .Some(false), latency: .Some(false),
+        anc: .Some(.High), eq: .Some(.Standard(.Balanced)), spatial: .Some(.Off), bands: headset.flat_curve()
+    }
+    if device.profile() is .Some(profile) {
+        device.editable = profile.tuning == .Curve
+        if profile.tuning == .Listening { device.eq = .Some(.Listening(.Rock)) }
+    }
+    State { device: move device, model: move model }
+}
+
+priv fn change(mut s: State, action: headset.Action) {
+    if !headset.available(action, s.device) { return }
+    match action {
+        .Anc(mode) => {
+            if !(mode is .Transparency | .Off) { s.strength = mode }
+            s.device.anc = .Some(mode)
+        }
+        .Preset(value) => s.device.eq = .Some(.Standard(value))
+        .Listening(value) => s.device.eq = .Some(.Listening(value))
+        .Bypass => s.device.eq = .Some(.Standard(.Balanced))
+        .Wear(value) => s.device.wear = .Some(value)
+        .Latency(value) => s.device.latency = .Some(value)
+        .Dual(value) => s.device.dual = .Some(value)
+        .Spatial(value) => s.device.spatial = .Some(value)
+        .Read | .Battery | .Apply => {}
+    }
+}
+
+priv fn clamp(n: i32, lo: i32, hi: i32) -> i32 { if n < lo { lo } else if n > hi { hi } else { n } }
+
+priv fn adjust(mut s: State, param: Parameter, value: i32) {
+    if param is .Volume { s.volume = clamp(value, 0, 100); return }
+    let i = s.selected
+    if i >= s.draft.len() { return }
+    match param {
+        .Hz => s.draft[i].hz = clamp(value, lower(s.draft, i), upper(s.draft, i))
+        .Gain => s.draft[i].half_db = clamp(value, -12, 12)
+        .Quality => s.draft[i].q10 = clamp(value, 1, 100)
+        .Volume => {}
+    }
+}
+
+priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    match move msg {
+        .Model(id) => s = init(Props { model: move id })
+        .Setting(a) => change(mut s, a)
+        .Mute => s.muted = !s.muted
+        .Edit => if headset.available(.Apply, s.device) {
+            s.draft = s.device.bands.clone()
+            cmds.focus_target(.Select("#point-${s.selected}"), prevent_scroll: true)
+        }
+        .Cancel => { s.draft = []; cmds.focus_target(.Select("#edit"), prevent_scroll: true) }
+        .Apply => if headset.valid_curve(s.draft) && headset.available(.Apply, s.device) {
+            s.device.bands = std.mem.replace(mut s.draft, [])
+            s.device.eq = .Some(.Advanced)
+            cmds.focus_target(.Select("#edit"), prevent_scroll: true)
+        }
+        .Flat => if !s.draft.is_empty() { s.draft = headset.flat_curve() }
+        .Select(i) => if i < s.draft.len() { s.selected = i }
+        .Adjust(param, value) => adjust(mut s, param, value)
+        .Nudge(i, dx, dy) => if i < s.draft.len() {
+            s.selected = i
+            cmds.prevent_default()
+            let band = s.draft[i]
+            adjust(mut s, .Hz, band.hz + dx)
+            adjust(mut s, .Gain, band.half_db + dy)
+        }
+        .Grab(e) => if e.button == 0 {
+            s.drag = .Some(.Dial(e.pointer_id, e.y, s.volume))
+            cmds.set_pointer_capture(.Select("#level"), e.pointer_id)
+        }
+        .GrabBand(i, e) => if e.button == 0 && i < s.draft.len() {
+            s.selected = i
+            s.drag = .Some(.Band(e.pointer_id, i))
+            cmds.set_pointer_capture(.Select("#plot"), e.pointer_id)
+        }
+        .Move(e) => match s.drag {
+            .Some(.Dial(id, start, volume)) if e.pointer_id == id => {
+                adjust(mut s, .Volume, volume + std.f32.round((start-e.y)/1.6).to_i32())
+            }
+            .Some(.Band(id, i)) if e.pointer_id == id && e.width > 0.0 && e.height > 0.0 => {
+                s.selected = i
+                let x = clamp((e.local_x/e.width*10000.0).to_i32(), 0, 10000)
+                adjust(mut s, .Hz, std.f64.round(20.0*std.f64.pow(1000.0, x.to_f64()/10000.0)).to_i32())
+                adjust(mut s, .Gain, std.f32.round(12.0 - 24.0*e.local_y/e.height).to_i32())
+            }
+            _ => cmds.skip_draw()
+        }
+        .Release(id) => if s.drag is .Some(.Dial(active, _, _)) | .Some(.Band(active, _)) && active == id { s.drag = .None }
+    }
+}
+
+pub fn app() -> web.App<State, Msg, Props> { web.App.from("headphones", init, draw, on) }
+
+priv fn register(mut mounts: web.Mounts) {
+    mounts.mount_prod(app())
+    mounts.mount_prod(catalog("", ""))
+}
+
+@export("bw_call")
+pub fn bw_call(op: u32, h: u64, arg: u32, input: [u8], mut out: [u8]) -> u64 {
+    web.host.dispatch_all_prod(register, op, h, arg, input, mut out)
+}

@@ -1,0 +1,10 @@
+Package {
+    name: "preview"
+    entry: "preview.bw_call"
+    caps: []
+    deps: [
+        Dep { name: "headset" }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "98c9d05c78384852852ad37d87c95b8115143d75", path: "pkg/web" } }
+    ]
+    ffi: Ffi { symbols: ["bw_call"] }
+}

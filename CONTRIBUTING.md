@@ -36,6 +36,12 @@ tests/wayland.sh
 
 The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe, PipeWire, `pipewire-pulse` and WirePlumber with the `policy` profile. It uses two virtual outputs and simulated MPRIS players. Review `.build/routes.mp4`, `.build/before.png`, `.build/eq-edited.png`, `.build/after.png`, `.build/narrow-*.png` and `.build/controls.mp4`. The Wayland run needs Mutter with headless support and exercises drag, maximize and close in a private compositor.
 
+## Preview the website
+
+GitHub Pages serves `docs/` directly. Run `./site/build.sh` with Blood 0.0.29 and `wasm-ld` after changing the guides, site or headset logic. Commit the generated HTML and hashed assets with the source. To preview, serve `docs/` at `/nothing-audio/` on a local HTTP server, not a `file:` URL.
+
+The [site generator](site/generator) uses Blood Web and `md` to turn the repository guides into HTML. The [browser preview and device filter](site/preview) compile to a single import-free WebAssembly module. The preview uses the desktop’s `headset` library, not the Linux host. The build stages that library inside the separate site workspace and uses the pinned Blood Web runtime. No npm packages or JavaScript build tools are required.
+
 ## Send a change
 
 Open an [issue](https://github.com/zzwong/nothing-audio/issues) for a bug or device report, or send a pull request against `main`. Contributions use the [MIT license](LICENSE).

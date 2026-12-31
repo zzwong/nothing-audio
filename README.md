@@ -6,7 +6,7 @@
 
 **A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.**
 
-[Get started](#get-started) · [Device list](docs/device-research.md) · [Watch the demo](https://zzwong.github.io/nothing-audio/#demo) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
+[Try it in your browser](https://zzwong.github.io/nothing-audio/#try) · [Get started](#get-started) · [Device list](docs/device-research.md) · [Watch the demo](https://zzwong.github.io/nothing-audio/#demo) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -29,7 +29,7 @@ The desktop and CLI share one `nothing-audio` executable, built with [Blood](htt
 curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash
 ```
 
-The installer checks the archive’s SHA-256, adds **Nothing Audio for Linux** to your launcher and installs `nothing-audio` in `~/.local/bin`. Requires glibc 2.38+ and [desktop runtime libraries](docs/build.md). [Build from source with Blood 0.0.28 →](docs/build.md#1-install-the-dependencies)
+The installer checks the archive’s SHA-256, adds **Nothing Audio for Linux** to your launcher and installs `nothing-audio` in `~/.local/bin`. Requires glibc 2.38+ and [desktop runtime libraries](docs/build.md). [Build from source with Blood 0.0.29 →](docs/build.md#1-install-the-dependencies)
 
 Pair and connect one Nothing or CMF audio device in Bluetooth settings. Try these read-only commands before changing anything:
 

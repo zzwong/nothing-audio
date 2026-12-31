@@ -1,5 +1,8 @@
 .blood/
 /.build/
 /pkg/
+/site/headset/
+/site/out/
+/site/preview.wasm
 /nothing
 __pycache__/

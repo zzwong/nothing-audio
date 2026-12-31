@@ -41,6 +41,10 @@ The editor accepts an empty slot or a compatible eight-band curve. It will not c
 - Cover art is the desktop’s network feature. For a matching `https://i.scdn.co/image/` URL, the desktop can request the JPEG from Spotify’s CDN. This discloses the image request and network address to the CDN. The app keeps the decoded image in memory. It does not follow redirects, read local artwork paths or download audio. The CLI does not start the artwork loader.
 - The volume dial and mute button address the Bluetooth sink, not the displayed player or system default. The codec label reports what PipeWire negotiated. The app does not alter your codec preference.
 
+## Omarchy
+
+The optional [Quickshell widget](https://github.com/zzwong/nothing-audio/tree/main/omarchy) shows the aggregate BlueZ battery level. It needs `nothing-audio` on your bar’s `PATH`. From the checkout, run `omarchy plugin validate ./omarchy` and review the plugin before enabling it. Left-click opens the desktop and right-click refreshes the reading. The widget is experimental and is not enabled by the installer.
+
 ## Troubleshooting
 
 ### The window says the headphones are disconnected
