@@ -159,7 +159,7 @@ priv fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
 priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
     let track = d.track
     let playing = (track.stamp & 1) != 0
-    let narrow = width < 650.0
+    let narrow = width < 740.0
     let name = text_style(15.0, TEXT, ui.FACE_SEMIBOLD)
     let byline = text_style(13.0, SUB, ui.FACE_REGULAR)
     let art = width >= 395.0
@@ -168,7 +168,7 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
     let title = if track.title == "" { "Now playing" } else { fit_line(mut v, track.title, name.font, max_text - (if can_raise { 20.0 } else { 0.0 })) }
     let artist = if track.title == "" { "Start playback in a media app" }
         else if track.artist == "" { if playing { "Playing" } else { "Paused" } }
-        else { fit_line(mut v, track.artist, byline.font, max_text) }
+        else { fit_line(mut v, "${track.artist}  ·  ${track.source}", byline.font, max_text) }
     let primary = v.style(name)
     let secondary = v.style(byline)
     let dock = v.style(ui.Style { bg: .Some(ink(0x202023)), radius: 15.0 })
@@ -207,10 +207,17 @@ priv fn player(mut v: ui.View<Msg>, d: Desktop, width: f32, compact: bool) {
                     transport(mut v, track, if playing { "Pause" } else { "Play" }, 4)
                     transport(mut v, track, "Next", 8)
                 }
-                if !narrow { timeline(mut v, d, width-433.0) }
+                if !narrow && track.length >= 1000000 { timeline(mut v, d, width-433.0-ROUTE_WIDTH-14.0) }
+                else if !narrow { v.space() }
+            } else if !narrow { v.space() }
+            if !narrow { route_bar(mut v, d) }
+        }
+        if narrow {
+            v.row("lower", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                if track.length >= 1000000 { timeline(mut v, d, width-44.0-ROUTE_WIDTH) }
+                else { v.space() }
+                route_bar(mut v, d)
             }
         }
-        if narrow { timeline(mut v, d, width-32.0) }
-        route_bar(mut v, track, width-32.0)
     }
 }

@@ -40,4 +40,6 @@ The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe,
 
 Open an [issue](https://github.com/zzwong/nothing-audio/issues) for a bug or device report, or send a pull request against `main`. Contributions use the [MIT license](LICENSE).
 
+The [demo entry point](src/demo.blood) runs the same Blood views with local display state, without starting the radio or media workers. Build it with `blood build demo.main --release -o .build/demo`. For example, run `.build/demo B192 'Demo track' 'Demo artist' 200000000 50000000 movie </dev/null`. The last argument can also be `still` or `eq`. Supply a 96 × 96 RGBA thumbnail on stdin instead of `/dev/null` to show artwork. Record only the demo window, without audio.
+
 Describe what changes for the user, list the checks you ran, and distinguish physical hardware results from simulated ones. Include a failing example or regression test when practical. For a new model, start with [read-only evidence](docs/device-research.md). Keep changes in the source files, not generated `pkg/`, `.build/` or `.blood/` directories.

@@ -35,7 +35,7 @@ def pixel_at(px, py):
 
 def check_transport(paused):
     # The Play triangle fills the center pixel; the Pause bars leave it light.
-    pixel = pixel_at(363, 636) & 255
+    pixel = pixel_at(363, 669) & 255
     assert (pixel < 100) == paused, (paused, pixel)
 
 
@@ -90,19 +90,19 @@ try:
     window = test_window()
     routes = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
                                '-i', os.environ['DISPLAY'], '-t', '7', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '.build/routes.mp4'])
-    click(60, 635)   # Cover and title both raise the displayed owner.
-    click(145, 627)
-    click(135, 682)
+    click(60, 669)   # Cover and title both raise the displayed owner.
+    click(145, 660)
+    click(842, 669)
     subprocess.run(['import', '-window', 'root', '.build/sources.png'], check=True)
-    click(430, 176)  # Pin the paused browser despite Spotify playing.
+    click(720, 562)  # Pin the paused browser despite Spotify playing.
     check_transport(paused=True)
-    click(407, 636)
-    click(135, 682)
-    click(430, 117)  # Restore automatic selection.
+    click(407, 669)
+    click(842, 669)
+    click(720, 526)  # Restore automatic selection.
     check_transport(paused=False)
-    click(760, 682)
+    click(884, 669)
     subprocess.run(['import', '-window', 'root', '.build/outputs.png'], check=True)
-    click(430, 176)  # Speakers. Subsequent dial gestures must still target the headset.
+    click(720, 598)  # Speakers. Subsequent dial gestures must still target the headset.
     assert routes.wait(timeout=5) == 0
     subprocess.run(['import', '-window', 'root', '.build/before.png'], check=True)
     film = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
@@ -110,12 +110,12 @@ try:
     time.sleep(.35)
     check_transport(paused=False)
     for paused in (True, False):
-        click(363, 636, settle=.20)
+        click(363, 669, settle=.20)
         check_transport(paused)
         time.sleep(.35)
-    click(407, 636)
-    click(319, 636)
-    click(670, 636)
+    click(407, 669)
+    click(319, 669)
+    click(624, 669)
     drag(161, 393, 0, 22)
     click(161, 495)
     click(852, 150)
@@ -143,9 +143,9 @@ try:
         x.XResizeWindow(display, window, w, h)
         x.XSync(display, False)
         time.sleep(.45)
-        # Both edges of the Source button and the gutter below must be visible.
-        px = 100 if w == 940 else 40
-        assert pixel_at(px, h-39) == pixel_at(px, h-23) == 0x2c2c30, (w, h)
+        # Check the Source button and the gutter below the pinned dock.
+        px, py = {940: (842, 638), 380: (290, 444), 520: (430, 682)}[w]
+        assert pixel_at(px, py-13) == pixel_at(px, py+13) == 0x2b2b30, (w, h)
         assert pixel_at(px, h-4) == 0x141416, (w, h)
         subprocess.run(['import', '-window', 'root', '-crop', f'{w}x{h}+0+0', '+repage', f'.build/narrow-{w}.png'], check=True)
     assert app.poll() is None

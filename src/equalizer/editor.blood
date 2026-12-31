@@ -127,7 +127,7 @@ priv fn draw_editor(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     if d.node is .Some(node) { b[node.index] = node.band }
     let narrow = width < 454.0
     let busy = applying(d.dispatch)
-    if !busy {
+    if !busy && d.picker is .None {
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
     }

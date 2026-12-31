@@ -15,14 +15,15 @@ trap 'kill "$wp" "$pw" "$pulse" 2>/dev/null || true; wait || true; rm -rf "$runt
 for _ in {1..50}; do [[ -S $runtime/pulse/native ]] && break; sleep .05; done
 sink=bluez_output.01_02_03_04_05_06.1
 /usr/bin/pactl load-module module-null-sink "sink_name=$sink" 'sink_properties=api.bluez5.path=/org/bluez/hci0/dev_01_02_03_04_05_06 api.bluez5.codec=sbc_xq device.description=Headphones' >/dev/null
-/usr/bin/pactl set-sink-volume "$sink" 64%
 /usr/bin/pactl load-module module-null-sink sink_name=other sink_properties=device.description=Speakers >/dev/null
-/usr/bin/pactl set-sink-volume other 22%
 for _ in {1..50}; do
     if /usr/bin/pactl set-default-sink "$sink" 2>/dev/null && [[ $(/usr/bin/pactl get-default-sink) == "$sink" ]]; then break; fi
     sleep .1
 done
 [[ $(/usr/bin/pactl get-default-sink) == "$sink" ]]
+# Policy initializes the virtual sinks at 100%. Set fixture levels only after it owns them.
+/usr/bin/pactl set-sink-volume "$sink" 64%
+/usr/bin/pactl set-sink-volume other 22%
 /usr/bin/python3 tests/bluez.py /usr/bin/python3 tests/ui.py
 [[ $(/usr/bin/pactl get-default-sink) == other ]]
 /usr/bin/pactl get-sink-volume other | grep -q '22%'

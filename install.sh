@@ -15,20 +15,29 @@ fi
 if [[ -e $entry ]] && ! grep -Fxq 'X-Nothing-Audio=true' "$entry"; then
     echo "Refusing to replace $entry" >&2; exit 1
 fi
-if [[ -e $dir && ! -f $dir/.installed-by-nothing-audio ]]; then
+if [[ -L $dir || ( -e $dir && ! -f $dir/.installed-by-nothing-audio ) ]]; then
     echo "Refusing to replace $dir" >&2; exit 1
 fi
 if [[ ${1:-} == --remove ]]; then
-    rm -f "$bin" "$entry" "$dir/nothing-audio" "$dir/lib/libwgpu_native.so" \
-        "$dir/mark.svg" "$dir/LICENSE" "$dir/THIRD_PARTY.md" "$dir/.installed-by-nothing-audio"
+    if [[ ! -L $dir/lib ]]; then rm -f "$dir/lib/libwgpu_native.so"; fi
+    rm -f "$bin" "$entry" "$dir/nothing-audio" "$dir/install.sh" \
+        "$dir/mark.svg" "$dir/LICENSE" "$dir/THIRD_PARTY.md" "$dir/.installed-by-nothing-audio" \
+        "$dir/THIRD-PARTY-NOTICES.md" "$dir/UNICODE-LICENSE.txt"
     rmdir --ignore-fail-on-non-empty "$dir/lib" "$dir" 2>/dev/null || true
     exit 0
 fi
-[[ -x .build/nothing-audio ]] || { echo 'Run ./build.sh first.' >&2; exit 1; }
+exe=.build/nothing-audio
+if [[ -x bin/nothing-audio ]]; then exe=bin/nothing-audio; fi
+[[ -x $exe ]] || { echo 'Run ./build.sh first.' >&2; exit 1; }
+"$exe" --help >/dev/null || { echo 'Cannot run this build. Check the Linux runtime dependencies.' >&2; exit 1; }
 install -d "$prefix/bin" "$dir" "$apps"
 touch "$dir/.installed-by-nothing-audio"
 install -m 644 LICENSE THIRD_PARTY.md docs/mark.svg "$dir/"
-install -m 755 .build/nothing-audio "$dir/nothing-audio.new"
+if [[ $exe == bin/nothing-audio ]]; then
+    install -m 644 THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt "$dir/"
+fi
+install -m 755 install.sh "$dir/install.sh"
+install -m 755 "$exe" "$dir/nothing-audio.new"
 mv -f "$dir/nothing-audio.new" "$dir/nothing-audio"
 # Older releases installed a separate renderer.
 if [[ -d $dir/lib && ! -L $dir/lib ]]; then

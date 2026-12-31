@@ -84,7 +84,7 @@ priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.M
 
 priv fn shell(d: Desktop, mut sh: ui.app.Shell<u64, Msg>) {
     sh.window_with(1, "Nothing Audio for Linux", ui.app.WindowSpec { kind: .Standard {
-        initial_size: ui.app.Size.new(940.0, 734.0), min: .Some(ui.app.Size.new(380.0, 480.0))
+        initial_size: ui.Size.new(940.0, 734.0), min: .Some(ui.Size.new(380.0, 480.0))
     } })
     sh.on_close(.Quit)
     sh.on_quit(.Quit)

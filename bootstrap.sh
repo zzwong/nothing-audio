@@ -33,16 +33,16 @@ if [[ ! -f $archive ]]; then
 fi
 echo "$sha  $archive" | sha256sum -c -
 
-# Blood 0.0.22 forbids external packages' inline assembler, but the Linux
-# backend uses .deplibs. Build production sources as pinned local members;
-# upstream's test batches and standalone example mains are not our tests.
+# Stage locked UI sources locally for the Wayland decorations and static
+# renderer. Never edit Blood's shared, read-only package cache.
+cache=${BLOOD_PKG_CACHE:-$HOME/.cache/blood/v1/pkgs}
 awk '/hash: / {gsub(/"|blake3:/,"",$2); hash=$2} /path: / {gsub(/"/,"",$2); print hash,$2}' tools/deps/package.lock |
 while read -r hash path; do
     [[ $hash =~ ^[a-f0-9]{64}$ && $path =~ ^pkg/[a-z_/]+$ ]]
     dir="$stage/$path"
     mkdir -p "$dir"
-    tar --exclude='*_tests.blood' -C "$stage/deps/.blood/pkgs/$hash" -cf - . | tar -xf - -C "$dir"
-    sed -i '/^    batches: \[/,/^    \]/d' "$dir/package.blood"
+    tar --exclude='*_tests.blood' -C "$cache/$hash" -cf - . | tar -xf - -C "$dir"
+    chmod u+w "$dir" "$dir/package.blood"
 done
 linux="$stage/pkg/ui/linux"
 cp "$host/window.h" "$linux/"

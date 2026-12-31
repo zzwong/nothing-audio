@@ -1,6 +1,6 @@
 --- a/wayland_linux.c
 +++ b/wayland_linux.c
-@@ -569,6 +569,9 @@
+@@ -884,6 +884,9 @@
 +#include "window.h"
  // A press and a release carry the point they happened at, so the host can tell a click from a drag.
  static void ptr_button(void *d, struct wl_pointer *p, uint32_t ser, uint32_t t, uint32_t button, uint32_t state) {
@@ -8,8 +8,8 @@
      LinuxShell *s = d;
      if (state == WL_POINTER_BUTTON_STATE_PRESSED) wl_clip_set_serial(s, ser);
 +    if (state == WL_POINTER_BUTTON_STATE_PRESSED && nb_decoration_press(s, ser, t, button)) return;
-+    if (button == 0x110u && state == WL_POINTER_BUTTON_STATE_RELEASED && !s->ptr_down) return;
-     if (button == 0x110u) {
++    if (button == 0x110u && state == WL_POINTER_BUTTON_STATE_RELEASED && !(s->ptr_buttons & (1u << UI_BUTTON_LEFT))) return;
+     uint32_t btn = 0u;
 @@ -722,4 +725,6 @@
      s->pending_full = false;
 +    nb_maximized = false;

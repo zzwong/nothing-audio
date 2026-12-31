@@ -6,7 +6,7 @@
 
 **A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.**
 
-[Get started](#get-started) · [Device list](docs/device-research.md) · [Watch the demo](docs/controls.mp4) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
+[Get started](#get-started) · [Device list](docs/device-research.md) · [Watch the demo](https://zzwong.github.io/nothing-audio/#demo) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -17,30 +17,29 @@ Change noise cancellation without reaching for your phone. Check left, right and
 The desktop and CLI share one `nothing-audio` executable, built with [Blood](https://github.com/anomalyco/blood). No account or always-on service. This is an unofficial companion, not affiliated with Nothing.
 
 > [!IMPORTANT]
-> **Experimental support for [21 models across 27 product IDs](docs/device-research.md).** All profiles have simulator tests. Only Headphone (1) Pro (B192, firmware `1.0.1.43`) has hardware-tested settings reads. Device writes have been tested only in simulation. The screenshots and [16-second demo](docs/controls.mp4) use simulated devices. [What’s verified →](docs/compatibility.md)
+> **Experimental support for [21 models across 27 product IDs](docs/device-research.md).** All profiles have simulator tests. Only Headphone (1) Pro (B192, firmware `1.0.1.43`) has hardware-tested settings reads. Device writes have been tested only in simulation. The screenshots and [silent demo](docs/controls.mp4) use simulated devices and show “Do It” by underscores in the playback dock. [What’s verified →](docs/compatibility.md)
 
 ![Nothing Ear (2), Ear (open), CMF Buds 2a and CMF Neckband Pro in the simulated desktop](docs/device-gallery.png)
 
 ## Get started
 
-Build from source on **Linux x86-64**. Tested on Fedora 44 with GNOME Wayland and X11. You need [Blood 0.0.22 and the Linux build dependencies](docs/build.md). There are no prebuilt app releases yet.
+[Download the Linux x86-64 release](https://github.com/zzwong/nothing-audio/releases/latest) or use the [installer](https://zzwong.github.io/nothing-audio/install.sh). No compiler or `sudo` needed.
 
 ```sh
-git clone https://github.com/zzwong/nothing-audio.git
-cd nothing-audio
-./build.sh
-.build/nothing-audio --help
+curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash
 ```
+
+The installer checks the archive’s SHA-256, adds **Nothing Audio for Linux** to your launcher and installs `nothing-audio` in `~/.local/bin`. Requires glibc 2.38+ and [desktop runtime libraries](docs/build.md). [Build from source with Blood 0.0.28 →](docs/build.md#1-install-the-dependencies)
 
 Pair and connect one Nothing or CMF audio device in Bluetooth settings. Try these read-only commands before changing anything:
 
 ```sh
-.build/nothing-audio battery    # BlueZ only
-.build/nothing-audio status     # Also reads settings from the headphones
-.build/nothing-audio desktop    # Open the app
+nothing-audio battery    # BlueZ only
+nothing-audio status     # Also reads settings from the headphones
+nothing-audio desktop    # Open the app
 ```
 
-Run `./install.sh` to add **Nothing Audio for Linux** to your app launcher and `nothing-audio` to `~/.local/bin`. No `sudo` needed. [Install, update and uninstall →](docs/build.md)
+To update, close the app and rerun the installer. To uninstall, run `~/.local/lib/nothing-audio/install.sh --remove`.
 
 ## Listening
 
@@ -48,8 +47,8 @@ Run `./install.sh` to add **Nothing Audio for Linux** to your app launcher and `
 - **Noise control** — Choose cancellation strength, Transparency or Off where available. Open-ear profiles without ANC omit the section.
 - **Sound** — Choose the EQ and spatial modes your product offers. For example, Nothing Ear has Balanced, Bass, Treble and Voice, while CMF Headphone Pro has five listening presets.
 - **Device** — Toggle wear detection, low latency and dual connection. Check battery, firmware and the active Bluetooth codec. The app does not switch codecs.
-- **Source** — Choose a playing or paused app, or let **Automatic** follow playback. When the song title has an arrow, click the title or artwork to bring the player forward.
-- **Output** — Choose the system default audio device. Apps with their own routing may stay on another output. This does not change which player the playback buttons control. [Privacy and routing →](docs/compatibility.md#privacy-and-audio-routing)
+- **Source** (music note) — Choose a playing or paused app, or let **Automatic** follow playback. When the song title has an arrow, click the title or artwork to bring the player forward.
+- **Output** (speaker) — Choose the system default audio device. Apps with their own routing may stay on another output. This does not change which player the playback buttons control. [Privacy and routing →](docs/compatibility.md#privacy-and-audio-routing)
 
 ## Advanced EQ
 

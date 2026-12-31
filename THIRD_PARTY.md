@@ -2,7 +2,7 @@
 
 These notices cover the named upstream components, not the license of this application.
 
-The build stages [Blood v0.0.22](https://github.com/anomalyco/blood/tree/v0.0.22) and patches its Wayland UI backend. The [Blood license](https://github.com/anomalyco/blood/blob/v0.0.22/LICENSE) is MIT. See also the [toolchain notices](https://github.com/anomalyco/blood/blob/v0.0.22/THIRD-PARTY-NOTICES.md).
+The build stages [Blood v0.0.28](https://github.com/anomalyco/blood/tree/v0.0.28) and patches its Wayland UI backend. The [Blood license](https://github.com/anomalyco/blood/blob/v0.0.28/LICENSE) is MIT. See also the [toolchain notices](https://github.com/anomalyco/blood/blob/v0.0.28/THIRD-PARTY-NOTICES.md).
 
 The renderer uses [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1), supplied under [MIT](https://github.com/gfx-rs/wgpu-native/blob/v29.0.1.1/LICENSE.MIT) or [Apache-2.0](https://github.com/gfx-rs/wgpu-native/blob/v29.0.1.1/LICENSE.APACHE). The build downloads the library separately. No renderer binary is committed here.
 

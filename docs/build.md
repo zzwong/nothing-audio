@@ -4,6 +4,22 @@
 
 The build targets **Linux x86-64**. The app uses Blood’s Linux window host, Vulkan and the system Bluetooth service. Build it as your normal user. The installer is optional.
 
+## Prebuilt release
+
+The [Linux x86-64 download](https://github.com/zzwong/nothing-audio/releases/latest) requires glibc 2.38 or newer, libsystemd, Wayland client, xkbcommon, XCB and XCB RandR, HarfBuzz, FreeType and Fontconfig. The desktop needs Vulkan and a Wayland or X11 session. Use BlueZ for Bluetooth, `pactl` for outputs and volume, and curl and ImageMagick 7 for Spotify thumbnails.
+
+To inspect the installer before running it:
+
+```sh
+installer=$(mktemp)
+curl -fsSL https://zzwong.github.io/nothing-audio/install.sh -o "$installer"
+less "$installer"
+bash "$installer"
+rm -f "$installer"
+```
+
+Alternatively, download both the archive and its `.sha256` file from the same release. Run `sha256sum -c nothing-audio-v0.1.0-linux-x86_64.tar.gz.sha256` before extracting it. Run `./bin/nothing-audio --help` or `./install.sh` inside the extracted directory. Remove an installation with `~/.local/lib/nothing-audio/install.sh --remove`.
+
 ## 1. Install the dependencies
 
 On Fedora 44, the development packages and desktop tools are:
@@ -25,16 +41,16 @@ git clone https://github.com/zzwong/nothing-audio.git
 cd nothing-audio
 ```
 
-## 2. Use Blood 0.0.22
+## 2. Use Blood 0.0.28
 
-If `blood --version` reports `0.0.22`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.22` adds the version pinned by [workspace.blood](../workspace.blood).
+If `blood --version` reports `0.0.28`, skip to step 3. If you already use Blood’s toolchain manager, `blood toolchain install 0.0.28` adds the version pinned by [workspace.blood](../workspace.blood).
 
-Alternatively, from the repository root, unpack the [official Linux x86-64 toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.22) into the ignored build directory. These commands set `PATH` for the current shell only.
+Alternatively, from the repository root, unpack the [official Linux x86-64 toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.28) into the ignored build directory. These commands set `PATH` for the current shell only.
 
 ```sh
 mkdir -p .build/compiler
-curl -fLsS https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz -o .build/blood.tar.gz
-echo 'f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  .build/blood.tar.gz' | sha256sum -c - && \
+curl -fLsS https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o .build/blood.tar.gz
+echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  .build/blood.tar.gz' | sha256sum -c - && \
   tar -xzf .build/blood.tar.gz -C .build/compiler
 export PATH="$PWD/.build/compiler:$PATH"
 blood --version
@@ -52,7 +68,7 @@ Stop if the checksum fails. Keep the compiler next to its matching `std-store`.
 
 `./build.sh` runs [bootstrap.sh](../bootstrap.sh) and produces `.build/nothing-audio` with the renderer linked in. Bootstrap fetches the Blood packages pinned in [tools/deps/package.lock](../tools/deps/package.lock) and verifies the SHA-256 of [wgpu-native v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1).
 
-Blood 0.0.22 rejects the Linux UI backend’s inline assembly in external dependencies. Bootstrap prepares those dependencies as local workspace members under `pkg/`, omits upstream test batches and applies the Wayland patch there. It leaves the compiler cache and application sources alone. After setup, you can work directly from the repository root:
+Bootstrap prepares locked dependencies as local workspace members under `pkg/` for the static renderer and the Wayland patch. It leaves the compiler cache and application sources alone. After setup, you can work directly from the repository root:
 
 ```sh
 ./bootstrap.sh          # first checkout or after dependency or patch changes

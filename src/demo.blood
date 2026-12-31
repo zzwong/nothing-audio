@@ -1,0 +1,115 @@
+namespace nothing
+
+// Separate capture entry point, not a CLI mode. No radio, media worker or
+// system output services: all controls below operate on local display state.
+priv fn demo_device(model: str, move title: str, move artist: str, length: i64, position: i64) -> Desktop {
+    let s = headset.Status {
+        connected: true, model: .Some(model.clone()), firmware: .Some("1.0.1.43"), battery: .Some(74),
+        anc: .Some(.High), wear: .Some(true), latency: .Some(false), dual: .Some(false),
+        eq: .Some(.Standard(.Balanced)), spatial: .Some(.Off), editable: model == "B192"
+    }
+    if s.profile() is .Some(p) {
+        if !(p.shape is .Headset | .Neckband) { headset.read_batteries(mut s, [3u8, 3, 70, 2, 95, 4, 138]) }
+        if p.tuning == .Listening { s.eq = .Some(.Listening(.Rock)) }
+    }
+    Desktop { status: move s, last_anc: .High, track: Track {
+        stamp: 63, title: move title, artist: move artist, source: "Spotify", sink: "Headphones",
+        volume: 64, codec: "SBC-XQ", length, position
+    } }
+}
+
+priv fn demo_shell(_d: Desktop, mut sh: ui.app.Shell<u64, Msg>) {
+    sh.window_with(1, "Nothing Audio for Linux", ui.app.WindowSpec { kind: .Standard {
+        initial_size: ui.Size.new(940.0, 694.0), min: .Some(ui.Size.new(380.0, 480.0))
+    } })
+    sh.every("scene", std.time.millis(16), .TrackChanged)
+    sh.on_close(.Quit)
+    sh.on_quit(.Quit)
+}
+
+priv fn demo_step(mut d: Desktop, ms: u64) {
+    if ms < 2200 { return }
+    if ms < 4200 {
+        if d.picker is .None {
+            d.picker = .Some(.Source)
+            d.choices = [Choice { token: 1, name: "Automatic", selected: true },
+                Choice { token: 2, name: "Spotify  ·  ${d.track.title}", selected: false }]
+        }
+        return
+    }
+    if ms < 6000 {
+        if d.picker != .Some(.Output) {
+            d.picker = .Some(.Output)
+            d.choices = [Choice { token: 1, name: "Headphones", selected: true },
+                Choice { token: 2, name: "Laptop speakers", selected: false }]
+        }
+        return
+    }
+    d.picker = .None
+    d.track.volume = 64 - clamp((ms.to_i32()-6100)/40, 0, 16)
+    if ms >= 7400 { d.status.anc = .Some(.Adaptive) }
+    if ms >= 8500 { d.status.eq = .Some(.Standard(.Bass)) }
+    if ms >= 9600 { d.status.spatial = .Some(.Tracking) }
+    if ms < 10800 { return }
+    if d.editor.is_empty() { d.editor = headset.flat_curve(); d.selected_band = 1 }
+    let elapsed = ms.to_i32()-11300
+    if elapsed < 0 { return }
+    let step = clamp(elapsed/1200, 0, 2)
+    let index = [1u64, 3, 6][step.to_u64()]
+    let amount = clamp(elapsed-step*1200, 0, 800)
+    let gain = [6i32, -6, 4][step.to_u64()]
+    let delta = [16i32, -74, 0][step.to_u64()]
+    let start = [100i32, 500, 6300][step.to_u64()]
+    d.selected_band = index
+    d.editor[index] = headset.Band { hz: start + delta*amount/800, half_db: gain*amount/800 }
+    if ms >= 15000 { d.editor[6].q10 = 11 }
+}
+
+namespace demo
+
+/// Build with `blood build demo.main --release -o .build/demo`.
+/// Arguments: model, title, artist, length and position in microseconds, scene
+/// (still, eq or movie). Optional stdin: a 96 × 96 RGBA thumbnail.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    provide { ui.WindowHost } { return nothing.capture()? }
+}
+
+namespace nothing
+
+priv fn capture() -> u8 needs { std.sys.Env, std.sys.Stdio, ui.WindowHost } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 6 || headset.product(args[0]) is .None { return 2 }
+    let length = std.num.parse_i64(args[3]) ?? return 2
+    let position = std.num.parse_i64(args[4]) ?? return 2
+    if length <= 0 || length > 604800000000 || position < 0 || position >= length { return 2 }
+    let d = demo_device(args[0], args[1].clone(), args[2].clone(), length, position)
+    if args[5] == "eq" {
+        for t in [12200u64, 13400, 15100] { demo_step(mut d, t) }
+    } else if args[5] != "still" && args[5] != "movie" { return 2 }
+    let pixels = std.bytes.Bytes.with_capacity(36864)
+    while pixels.len() < 36864 && std.sys.Stdio.read_in(mut pixels)? > 0 {}
+    let runner = ui.app.Runner.open<u64, Msg>()
+    defer runner.close()
+    let start: u64 = 0
+    while !d.quit && runner.next(mut d, demo_shell,
+        { _id, state, mut v => window(state, mut v, false) },
+        { mut state, move msg, mut _cmds => if msg is .Quit { state.quit = true } }) {
+        if runner.open_error_count() > 0 { return 2 }
+        let handle = runner.window_handle(1)
+        if handle == 0 { continue }
+        if start == 0 {
+            start = runner.now_ns()
+            if pixels.len() == 36864 {
+                let id = ui.WindowHost.image(handle, 0, pixels, 96, 96)
+                d.track.image = ui.ImageId { raw: id.to_u32() }
+            }
+        }
+        let ms = (runner.now_ns()-start)/1000000
+        if ms > 22000 { break }
+        if args[5] == "movie" {
+            d.track.position = (position + ms.to_i64()*1000) % length
+            demo_step(mut d, ms)
+        }
+    }
+    0
+}
