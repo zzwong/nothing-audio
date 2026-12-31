@@ -24,7 +24,7 @@ fn replace_curve(mut d: Desktop, move bands: Vec<Band>) {
 
 fn undo_curve(mut d: Desktop) {
     let n = d.history.len()
-    if n == 0 || d.pending is .Some(.Apply) { return }
+    if n == 0 || applying(d.dispatch) { return }
     d.node = .None
     d.preview = .None
     d.editor = d.history[n-1].clone()
@@ -32,7 +32,7 @@ fn undo_curve(mut d: Desktop) {
 }
 
 fn move_node(mut d: Desktop, i: u64, band: Band, done: bool) {
-    if i >= d.editor.len() || d.pending is .Some(.Apply) { return }
+    if i >= d.editor.len() || applying(d.dispatch) { return }
     d.selected_band = i
     if done {
         let next = d.editor.clone()
@@ -55,7 +55,7 @@ fn update_value(mut bands: Vec<Band>, rail: Rail, value: i32) {
 }
 
 fn edit_band(mut d: Desktop, rail: Rail, value: i32) {
-    if d.editor.len() != 8 || d.pending is .Some(.Apply) { return }
+    if d.editor.len() != 8 || applying(d.dispatch) { return }
     let bands = d.editor.clone()
     update_value(mut bands, rail, value)
     replace_curve(mut d, move bands)
@@ -131,7 +131,7 @@ fn draw_editor(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     if d.preview is .Some(p) { update_value(mut b, p.rail, p.value) }
     if d.node is .Some(node) { b[node.index] = node.band }
     let narrow = width < 454.0
-    let busy = d.pending is .Some(.Apply)
+    let busy = applying(d.dispatch)
     if !busy {
         v.key(.Escape, ui.Mods {}, .Back)
         v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)

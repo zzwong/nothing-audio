@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./build.sh test app/protocol_tests.blood app/curve_tests.blood app/models_tests.blood --release
+./build.sh test app/protocol_tests.blood app/curve_tests.blood app/models_tests.blood app/dispatch_tests.blood --release
 ./build.sh
 (cd .build && blood check nothing.main && blood lint app/*.blood)
 cc -Wall -Wextra -Werror -fsyntax-only native/*.c

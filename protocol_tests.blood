@@ -47,9 +47,13 @@ test "B192 audio state rejects ambiguous payloads and protects existing curves" 
     assert spatial_mode([1u8]) == "unknown"
     assert version_text(b"1.0.1.43") == "1.0.1.43"
     assert version_text(b"1.0\n") == ""
-    assert !available(.Preset(1), Status { eq: "custom" })
-    assert !available(.Preset(2), Status { eq: "advanced" })
-    assert !available(.Preset(5), Status { eq: "balanced" })
+    let s = Status { model: "B192", eq: "balanced" }
+    assert available(.Preset(1), s) && available(.Preset(2), s)
+    assert !available(.Preset(5), s)
+    s.eq = "custom"
+    assert !available(.Preset(1), s)
+    s.eq = "advanced"
+    assert !available(.Preset(2), s)
 }
 
 test "desktop actions round trip through CLI" {

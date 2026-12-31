@@ -76,7 +76,7 @@ fn mute_button(mut v: ui.View<Msg>, t: Track) {
 }
 
 fn connection(mut v: ui.View<Msg>, d: Desktop) {
-    let busy = d.pending is .Some(op) && op != .Battery
+    let busy = d.dispatch.active is .Some(op) && op != .Battery
     let text = if busy { "SYNCING" } else if d.status.connected { "CONNECTED" } else { "OFFLINE" }
     let dot = v.style(ui.Style { bg: .Some(ink(if d.status.connected { 0xe53c2e } else { 0x979797 })), radius: 5.0 })
     v.row("state", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
@@ -91,7 +91,7 @@ fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let narrow = width < 600.0
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
     let button = v.style(ui.Style { bg: .Some(ink(0x19191b)), hover_bg: .Some(ink(0x353538)), ..button_style(false, 38.0) })
-    let reading = d.pending is .Some(.Read)
+    let reading = d.dispatch.active is .Some(.Read)
     v.col("offline", ui.Box { h: .Fixed(if narrow { 348.0 } else { 562.0 }), style: paper, align: .Center, justify: .Center, gap: 16.0 }) { mut v =>
         v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
         label(mut v, "Nothing Audio", 26.0, 0x19191b, ui.FACE_SEMIBOLD)

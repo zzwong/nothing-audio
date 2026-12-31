@@ -1,0 +1,104 @@
+namespace nothing
+
+/// A click is bound to the target and draft that were on screen at submission.
+priv struct Job {
+    action: Action
+    target: u32
+    payload: str
+}
+
+priv struct Dispatch {
+    active: Option<Action> = .None
+    waiting: Vec<Job> = []
+}
+
+priv fn applying(q: Dispatch) -> bool {
+    if q.active is .Some(.Apply) { return true }
+    for job in q.waiting { if job.action == .Apply { return true } }
+    false
+}
+
+priv fn enqueue(mut q: Dispatch, move job: Job) {
+    // Checks are opportunistic. They must never crowd out a user command.
+    if job.action == .Battery && (q.active is .Some(_) || !q.waiting.is_empty()) { return }
+    if job.action == .Apply && applying(q) { return }
+    q.waiting.push(move job)
+}
+
+priv fn take_job(mut q: Dispatch) -> Option<Job> {
+    if q.active is .Some(_) || q.waiting.is_empty() { return .None }
+    let job = q.waiting.remove(0) ?? return .None
+    q.active = .Some(job.action)
+    .Some(move job)
+}
+
+priv fn reset_dispatch(mut d: Desktop, move status: Status) {
+    // Failure or disconnection invalidates queued writes. Never replay them.
+    d.dispatch = Dispatch {}
+    d.target = 0
+    d.status = move status
+    close_editor(mut d)
+}
+
+priv fn dispatch_next(mut d: Desktop) needs { Worker } {
+    let .Some(job) = take_job(mut d.dispatch) else { return }
+    if job.target != 0 && job.target != d.target {
+        reset_dispatch(mut d, Status { error: "The connected device changed. Refresh before editing." })
+        return
+    }
+    if Worker.start(command(job.action), job.payload, job.target) != 1 {
+        reset_dispatch(mut d, Status { error: "Could not start the headphone service." })
+    }
+}
+
+priv fn start(mut d: Desktop, action: Action) needs { Worker } {
+    let payload = if action == .Apply {
+        if !valid_curve(d.editor) || !d.status.editable || applying(d.dispatch) { return }
+        std.json.encode(CurveChange { before: d.status.bands.clone(), after: d.editor.clone() })
+    } else { argument(action) }
+    let target = if action is .Read | .Battery { 0u32 } else { d.target }
+    enqueue(mut d.dispatch, Job { action, target, payload: move payload })
+    dispatch_next(mut d)
+}
+
+priv fn finish_job(mut d: Desktop, move reply: WorkerReply) needs { Worker } {
+    let .Some(action) = d.dispatch.active else { return }
+    d.dispatch.active = .None
+    let next = move reply.status
+    if !next.connected || next.error != "" {
+        reset_dispatch(mut d, move next)
+        return
+    }
+    if action == .Battery {
+        if !d.status.connected || reply.target != d.target {
+            reset_dispatch(mut d, Status {})
+            start(mut d, .Read)
+            return
+        }
+        d.status.battery = next.battery
+    } else {
+        d.target = reply.target
+        d.status = move next
+        d.last_anc = if product(d.status.model).noise == .Full { 4 } else { 1 }
+        for n in [1u8, 2, 3, 4] {
+            if d.status.anc == mode(n) { d.last_anc = n }
+        }
+        close_editor(mut d)
+    }
+    dispatch_next(mut d)
+}
+
+priv fn poll(mut d: Desktop) needs { Worker } {
+    if d.dispatch.active is .None { return }
+    let data = std.bytes.Bytes.zeroed(2048)
+    let n = Worker.result(mut data.slice_mut(0, 2048))
+    if n == 0 { return }
+    if n > 0 {
+        let line = std.text.from_utf8_lossy(data.view_range(0, n.to_u64()))
+        if (try std.json.decode<WorkerReply>(line)) is .Ok(reply) {
+            finish_job(mut d, move reply)
+            return
+        }
+    }
+    reset_dispatch(mut d, Status { error: "No reply. Refresh to try again." })
+}
