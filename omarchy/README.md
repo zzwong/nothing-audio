@@ -1,6 +1,6 @@
 # Omarchy battery widget
 
-An optional Quickshell bar widget for **Nothing Headphone (1) Pro**. It calls the [local CLI](../docs/cli.md) for battery information every 30 seconds. It does not open the headset’s serial channel or implement its own protocol.
+An optional Quickshell bar widget for **Nothing and CMF audio devices**. Only the aggregate battery provided by BlueZ is shown here. Use the desktop’s Refresh button to read the left, right and case levels. It calls the [local CLI](../docs/cli.md) for battery information every 30 seconds. It does not open the headset’s serial channel or implement its own protocol.
 
 **Experimental.** The manifest has passed Omarchy’s [plugin validator](https://github.com/basecamp/omarchy/blob/HEAD/bin/omarchy-plugin-validate). The widget has not been tested in a live Omarchy shell. The desktop installer does not enable it.
 

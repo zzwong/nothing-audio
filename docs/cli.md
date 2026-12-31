@@ -13,7 +13,7 @@ Use `.build/nothing-audio` before installation. Run commands as your desktop use
 | `nothing-audio battery` | Read connection and battery state through BlueZ. Does not request a serial connection. |
 | `nothing-audio status` | Open a short control session, verify the model and read the current settings. |
 
-Use `battery` for periodic status bars. Reserve `status` for explicit refreshes: the headphones can refuse a second control connection while another client is active.
+Use `battery` for periodic status bars; it reads only the aggregate percentage from BlueZ. Use `status` for a product ID, a model name and individual earbud and case levels. Reserve `status` for explicit refreshes: the headphones can refuse a second control connection while another client is active.
 
 ## Change settings
 
@@ -22,8 +22,8 @@ These commands can change settings stored on the headphones. Hardware readback o
 | Command | Accepted values | Desktop label |
 | --- | --- | --- |
 | `nothing-audio anc VALUE` | `low`, `mid`, `high`, `adaptive`, `transparency`, `off` | Noise control |
-| `nothing-audio eq VALUE` | `balanced`, `bass`, `treble`, `voice` | Equalizer |
-| `nothing-audio spatial VALUE` | `off`, `fixed`, `tracking` | Spatial audio |
+| `nothing-audio eq VALUE` | `balanced`, `bass`, `treble`, `voice` **or** `rock`, `electronic`, `pop`, `vocals`, `classical`, depending on the [model](device-research.md) | Equalizer |
+| `nothing-audio spatial VALUE` | `off`, `fixed`, `tracking`, `concert`, `theatre` (model dependent) | Spatial audio |
 | `nothing-audio wear VALUE` | `on`, `off` | Wear detection |
 | `nothing-audio latency VALUE` | `on`, `off` | Low latency |
 | `nothing-audio dual VALUE` | `on`, `off` | Dual connection |
@@ -45,6 +45,11 @@ nothing-audio status --json
   "connected": true,
   "battery": 74,
   "model": "B192",
+  "name": "Nothing Headphone (1) Pro",
+  "left": -1,
+  "right": -1,
+  "case_battery": -1,
+  "charging": 0,
   "wear": "on",
   "anc": "high",
   "eq": "balanced",
@@ -60,6 +65,7 @@ nothing-audio status --json
 
 - `connected` reports the Bluetooth connection. It can be `true` while controls are unavailable. Check the exit code and `error` as well.
 - `battery` is a percentage or `-1` if unavailable. `battery --json` intentionally leaves `model` and `firmware` empty, feature values `unknown` and `editable` false.
+- `name` comes from the product ID, not a personal Bluetooth nickname. `left`, `right` and `case_battery` are separate percentages, or `-1` when absent. In `charging`, bit masks 4, 8, 16 and 64 indicate left, right, case and single-device charging. A `+` after a percentage means charging.
 - `wear` is the auto-pause preference, not a live sensor reading. `eq` may also be `custom` or `advanced`.
 - `editable` says whether the saved EQ slot is recognized. An empty `bands` array alone does not establish support. Band fields are `hz`, `half_db` (half-decibel steps) and `q10` (tenths of Q).
 - `error` is human-readable. Do not depend on its exact wording or on JSON field order.

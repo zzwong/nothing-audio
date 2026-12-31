@@ -6,7 +6,7 @@ A button in the desktop and a command in your terminal take the same path. For e
 
 ```text
 Blood desktop ── short-lived child ──┐
-                                    ├─ nothing-audio ── BlueZ ── Headphone (1) Pro
+                                    ├─ nothing-audio ── BlueZ ── Nothing or CMF audio device
 Terminal or Omarchy bar ─────────────┘
 
 Desktop only ─┬─ MPRIS               song metadata, transport, seeking
@@ -17,9 +17,9 @@ Desktop only ─┬─ MPRIS               song metadata, transport, seeking
 ## One control transaction
 
 1. [main.blood](../main.blood) parses a fixed set of actions. The desktop uses [native/worker.c](../native/worker.c) to start the same executable directly and collect one bounded JSON reply. Bluetooth I/O does not block the window loop.
-2. [native/bluez.c](../native/bluez.c) asks the system bus for paired, connected devices. Discovery requires the exact headset name and Nothing service UUID `aeac4a03-dff5-498f-843a-34487cf133eb`. Zero or multiple matches stop the request. A battery query ends here.
+2. [native/bluez.c](../native/bluez.c) asks the system bus for paired, connected devices. Discovery requires the Nothing service UUID `aeac4a03-dff5-498f-843a-34487cf133eb`. Zero or multiple matches stop the request. A battery query ends here.
 3. A control request claims `io.github.zzwong.NothingAudio.Control` on the session bus. A competing client fails busy rather than taking over. The owner registers a BlueZ `Profile1` client and calls `ConnectProfile` asynchronously. It checks the BlueZ sender and device path before accepting the RFCOMM file descriptor from `NewConnection`.
-4. [protocol.blood](../protocol.blood) frames requests and checks the reply’s command, sequence number, length and CRC-16/MODBUS. The receiver handles split frames and ignores unsolicited events. `device.blood` requires the `0xB192` model reply before reading preferences or attempting a write.
+4. [protocol.blood](../protocol.blood) frames requests and checks the reply’s command, sequence number, length and CRC-16/MODBUS. The receiver handles split frames and ignores unsolicited events. The original Ear (1) uses a distinct unchecksummed frame type selected by its Bluetooth name and restricted to B181. CRC-bearing replies still require a valid checksum. `device.blood` looks up the product ID in [models.blood](../models.blood) before reading preferences or attempting a write. The window binds edits to the previously discovered BlueZ object and reloads settings if the device changes.
 5. A settings change starts with fresh reads. [audio.blood](../audio.blood) maps supported values; [curve.blood](../curve.blood) separately validates and encodes the EQ slot. Ordinary writes check the acknowledgment and read the settings again. Failure to confirm is an error, not a reason to replay a write.
 6. The CLI closes the control socket and its private bus connections. BlueZ releases the profile. The app does not disconnect the entire device or negotiate a different audio profile.
 
@@ -40,7 +40,8 @@ The saved profile uses integer Hz, half-decibel steps and tenths of Q internally
 
 ## Protocol references
 
-- [Nothing Toolbox protocol notes](https://github.com/marc-alexis-com/nothing-toolbox/blob/HEAD/docs/PROTOCOL.md) document framing and commands for the **B170**, not this app’s B192. The simulator does not establish that all writes work on the Pro.
+- [Model profiles and evidence](device-research.md) explain family differences, firmware restrictions and which features use a different command set.
+- [Nothing Toolbox protocol notes](https://github.com/marc-alexis-com/nothing-toolbox/blob/HEAD/docs/PROTOCOL.md) document framing and commands observed on the **B170**. The simulator does not establish that all writes work on the Pro.
 - [Nothing Ear PC’s Linux transport design](https://github.com/MR-1124/Nothing-Ear-PC/blob/HEAD/docs/linux/phases/phase-2/BLUETOOTH_BRIDGE.md) describes the BlueZ profile and UUID. This implementation uses sd-bus and Blood rather than its .NET bridge.
 - [BlueZ Profile API](https://bluez.readthedocs.io/en/latest/profile-api/) and [MPRIS Player interface](https://specifications.freedesktop.org/mpris-spec/latest/Player_Interface.html) describe the two D-Bus interfaces.
 - [Switchblade](https://github.com/anomalyco/switchblade) and [Blood’s UI package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/ui) are the desktop references. [Stage](https://github.com/zzwong/omarchy-stage) inspired the distinction between media players and audio outputs.

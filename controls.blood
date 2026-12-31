@@ -93,41 +93,61 @@ fn toggle(mut v: ui.View<Msg>, s: Status, title: str, note: str, on: Action, off
     }
 }
 
-fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+fn noise_controls(mut v: ui.View<Msg>, d: Desktop, p: Product, width: f32, strip: ui.Box) {
     let s = d.status
+    if !noise_allowed(p.noise, 1, s.firmware) { return }
     let narrow = width < 390.0
-    let group = v.style(ui.Style { radius: 10.0, bg: .Some(ink(0x222225)) })
-    let strip = ui.Box { gap: 2.0, style: group, pad: ui.Insets.all(3.0) }
     let noise = s.anc != "off" && s.anc != "transparency" && s.anc != "unknown"
     v.col("noise", ui.Box { gap: 10.0 }) { mut v =>
         label(mut v, "Noise control", 18.0, TEXT, ui.FACE_SEMIBOLD)
         if available(.Anc(1), s) {
-            let w = (width - 16.0)/3.0
+            let transparency = supports(p, .Anc(7), s.firmware)
+            let w = if transparency { (width - 16.0)/3.0 } else { (width - 8.0)/2.0 }
             v.row("modes", ui.Box { gap: 8.0 }) { mut v =>
                 tile(mut v, if narrow { "ANC" } else { "Cancellation" }, noise, .Anc(d.last_anc), w)
-                tile(mut v, if narrow { "Ambient" } else { "Transparency" }, s.anc == "transparency", .Anc(7), w)
+                if transparency { tile(mut v, if narrow { "Ambient" } else { "Transparency" }, s.anc == "transparency", .Anc(7), w) }
                 tile(mut v, "Off", s.anc == "off", .Anc(5), w)
             }
+            if !supports(p, .Anc(3), s.firmware) { return }
             v.row("level", ui.Box { gap: 12.0, align: .Center, h: .Fixed(36.0) }) { mut v =>
                 if noise {
                     if !narrow { label(mut v, "Strength", 13.0, SUB, ui.FACE_REGULAR) }
                     v.row("steps", strip) { mut v =>
                         segment(mut v, s, "Low", .Anc(3))
-                        segment(mut v, s, "Mid", .Anc(2))
+                        if supports(p, .Anc(2), s.firmware) { segment(mut v, s, "Mid", .Anc(2)) }
                         segment(mut v, s, "High", .Anc(1))
-                        segment(mut v, s, "Adaptive", .Anc(4))
+                        if supports(p, .Anc(4), s.firmware) { segment(mut v, s, "Adaptive", .Anc(4)) }
                     }
                 } else { label(mut v, if s.anc == "off" { "Noise processing is off." } else { "Hear your surroundings while listening." }, 13.0, SUB, ui.FACE_REGULAR) }
             }
         } else { label(mut v, "Unavailable", 13.0, SUB, ui.FACE_REGULAR) }
     }
+}
+
+fn tuning_controls(mut v: ui.View<Msg>, s: Status, p: Product, width: f32, strip: ui.Box) {
+    let narrow = width < 390.0
     v.col("tuning", ui.Box { gap: 10.0 }) { mut v =>
         v.row("eq-heading", ui.Box { align: .Center, h: .Fixed(32.0) }) { mut v =>
             label(mut v, "Equalizer", 18.0, TEXT, ui.FACE_SEMIBOLD)
             v.space()
             if s.editable { action_button(mut v, "advanced", "Advanced EQ", 116.0, .OpenEQ) }
         }
-        if available(.Preset(0), s) {
+        if p.tuning == .Listening {
+            if available(.Listening(1), s) {
+                v.row("genres", strip) { mut v =>
+                    segment(mut v, s, "Rock", .Listening(1))
+                    segment(mut v, s, "Electronic", .Listening(2))
+                    segment(mut v, s, "Pop", .Listening(3))
+                }
+                v.row("genres-more", strip) { mut v =>
+                    segment(mut v, s, "Vocals", .Listening(4))
+                    segment(mut v, s, "Classical", .Listening(5))
+                }
+            }
+            if s.eq == "custom" || s.eq == "dirac" || !available(.Listening(1), s) {
+                label(mut v, "Current preset: ${s.eq}", 13.0, SUB, ui.FACE_REGULAR)
+            }
+        } else if available(.Preset(0), s) {
             let w = (width - 24.0)/4.0
             v.row("presets", ui.Box { gap: 8.0 }) { mut v =>
                 tile(mut v, if width < 330.0 { "Flat" } else { "Balanced" }, s.eq == "balanced", .Preset(0), w)
@@ -135,29 +155,46 @@ fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
                 tile(mut v, "Treble", s.eq == "treble", .Preset(2), w)
                 tile(mut v, "Voice", s.eq == "voice", .Preset(1), w)
             }
-        } else if s.eq == "advanced" {
+        } else if s.eq == "advanced" && p.tuning == .Curve {
             v.row("active-eq", ui.Box { align: .Center, h: .Fixed(70.0) }) { mut v =>
                 if !narrow { label(mut v, "Advanced EQ active", 14.0, TEXT, ui.FACE_MEDIUM) }
                 v.space()
                 action_button(mut v, "bypass", "Return to presets", 156.0, .Click(.Bypass))
             }
-        } else { label(mut v, if s.eq == "unknown" { "Presets unavailable" } else { "Custom tuning active in Nothing X." }, 13.0, SUB, ui.FACE_REGULAR) }
+        } else { label(mut v, if s.eq == "unknown" { "Presets unavailable" } else { "Manage ${s.eq} EQ in Nothing X." }, 13.0, SUB, ui.FACE_REGULAR) }
     }
+    if p.spatial == .None { return }
     v.col("spatial", ui.Box { gap: 10.0 }) { mut v =>
         label(mut v, "Spatial audio", 18.0, TEXT, ui.FACE_SEMIBOLD)
         if available(.Spatial(0), s) {
             v.row("spatial-mode", strip) { mut v =>
                 segment(mut v, s, "Off", .Spatial(0))
-                segment(mut v, s, "Fixed", .Spatial(1))
-                segment(mut v, s, if narrow { "Tracking" } else { "Head tracking" }, .Spatial(2))
+                if p.spatial == .Stage {
+                    segment(mut v, s, "Concert", .Spatial(3))
+                    segment(mut v, s, "Theatre", .Spatial(4))
+                } else {
+                    segment(mut v, s, "Fixed", .Spatial(1))
+                    if p.spatial == .Tracking { segment(mut v, s, if narrow { "Tracking" } else { "Head tracking" }, .Spatial(2)) }
+                }
             }
         } else { label(mut v, "Unavailable", 13.0, SUB, ui.FACE_REGULAR) }
     }
+}
+
+fn controls(mut v: ui.View<Msg>, d: Desktop, width: f32) {
+    let s = d.status
+    let p = product(s.model)
+    let narrow = width < 390.0
+    let group = v.style(ui.Style { radius: 10.0, bg: .Some(ink(0x222225)) })
+    let strip = ui.Box { gap: 2.0, style: group, pad: ui.Insets.all(3.0) }
+    noise_controls(mut v, d, p, width, strip)
+    tuning_controls(mut v, s, p, width, strip)
     rule(mut v, "rule", LINE)
     v.col("options", ui.Box { gap: 10.0 }) { mut v =>
-        toggle(mut v, s, "Wear detection", "Pause when removed, resume when worn.", .Wear(1), .Wear(0), narrow)
+        if p.wear { toggle(mut v, s, "Wear detection", "Pause when removed, resume when worn.", .Wear(1), .Wear(0), narrow) }
         toggle(mut v, s, "Low latency", "Reduce audio delay for games and video.", .Latency(1), .Latency(0), narrow)
-        toggle(mut v, s, "Dual connection", "Connect to two devices at once.", .Dual(1), .Dual(0), narrow)
+        if p.dual == .Switch { toggle(mut v, s, "Dual connection", "Connect to two devices at once.", .Dual(1), .Dual(0), narrow) }
+        if p.dual == .ReadOnly { label(mut v, "Dual connection: ${s.dual} · Change in Nothing X", 13.0, SUB, ui.FACE_REGULAR) }
     }
 }
 

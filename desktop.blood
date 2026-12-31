@@ -1,7 +1,7 @@
 namespace nothing
 
 extern service Worker {
-    fn start(command: [u8], value: [u8]) -> i32 = "nb_start";
+    fn start(command: [u8], value: [u8], expected: u32) -> i32 = "nb_start";
     fn result(mut data: [u8]) -> i32 = "nb_result";
     fn has_settings() -> i32 = "nb_has_settings";
     fn settings() = "nb_settings";
@@ -13,7 +13,11 @@ enum Msg {
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
     OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, Band, bool), Settings
 }
+@derive(std.Json)
+struct WorkerReply { target: u32, status: Status }
+
 struct Desktop {
+    target: u32 = 0
     status: Status = Status {}
     track: Track = Track {}
     preview: Option<Preview> = .None
@@ -33,7 +37,8 @@ fn start(mut d: Desktop, action: Action) needs { Worker } {
         if !valid_curve(d.editor) || !d.status.editable { return }
         std.json.encode(CurveChange { before: d.status.bands.clone(), after: d.editor.clone() })
     } else { argument(action) }
-    let ok = Worker.start(command(action), payload)
+    let expected = if action is .Read | .Battery { 0u32 } else { d.target }
+    let ok = Worker.start(command(action), payload, expected)
     if ok == 1 { d.pending = .Some(action) }
     else { d.status = Status { error: "Could not start the headphone service." } }
 }
@@ -72,12 +77,19 @@ fn update(mut d: Desktop, msg: Msg) needs { Worker, Frame, Media } {
             let failed = Status { error: "No reply. Refresh to try again." }
             if n < 0 { d.status = move failed; return }
             let line = std.text.from_utf8_lossy(data.view_range(0, n.to_u64()))
-            let next = std.json.decode<Status>(line) ?? move failed
+            let reply = std.json.decode<WorkerReply>(line) ?? WorkerReply { target: 0, status: move failed }
+            let next = move reply.status
             if action == .Battery && next.connected {
-                if !d.status.connected { start(mut d, .Read) }
+                if !d.status.connected || reply.target != d.target {
+                    close_editor(mut d)
+                    d.status = Status {}
+                    start(mut d, .Read)
+                }
                 else { d.status.battery = next.battery }
             } else {
+                d.target = reply.target
                 d.status = move next
+                d.last_anc = if product(d.status.model).noise == .Full { 4 } else { 1 }
                 for n in [1u8, 2, 3, 4] {
                     if d.status.anc == mode(n) { d.last_anc = n }
                 }

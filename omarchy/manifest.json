@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "io.github.zzwong.nothing-audio",
-  "name": "Nothing Headphone (1) Pro",
+  "name": "Nothing Audio",
   "version": "0.1.0",
   "description": "Headphone battery and launcher for Nothing Audio for Linux.",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
-    "displayName": "Nothing headphones",
+    "displayName": "Nothing and CMF audio",
     "category": "Audio",
     "allowMultiple": false,
     "defaultSection": "right"

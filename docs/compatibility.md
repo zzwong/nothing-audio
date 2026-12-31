@@ -4,11 +4,12 @@
 
 ## Which headphones work?
 
-**Nothing Headphone (1) Pro, model B192**, is the only supported target. The original Headphone (1), Headphone (a), Nothing Ear series and CMF products are not supported. A similar product name or Bluetooth service UUID is not enough to assume compatible settings.
+See the [27 product IDs and their available controls](device-research.md) for Nothing Headphone, Nothing Ear, CMF Headphone, Buds, Clip and Neckband models. All profiles are experimental. Only one matching device may be connected at a time.
 
 | Area | Evidence | Limit |
 | --- | --- | --- |
 | Headset reads | A physical B192 on firmware `1.0.1.43` returned battery, firmware, noise control, wear detection, EQ preset, advanced EQ mode, spatial mode, latency and dual connection. | One unit and firmware version. The advanced EQ slot was empty. |
+| Profile coverage | All 27 IDs exercised through a simulated BlueZ peer. | No physical pairing or control tests on the other 26 IDs. |
 | Headset writes | Simulated BlueZ device with acknowledgments, readback, refused changes and timeouts. | Not yet confirmed on a physical headset. No claims about audible results or persistence after power cycling. |
 | Desktop | Fedora 44 x86-64; window and input exercised under X11 and GNOME’s Mutter Wayland compositor. | No other distribution or CPU architecture verified. |
 | Playback | Read real Spotify metadata and artwork. Tested transport and seeking with virtual players. | MPRIS features vary by player. |
@@ -19,7 +20,7 @@ The app does not pair devices, update firmware, switch audio codecs, or replace 
 
 ## Advanced EQ
 
-**Only Apply to headphones sends the draft.** The preview graph models eight peaking filters at 44.1 kHz. The points show individual gains; the line shows the combined response. Overlapping filters can move the line away from a point. The graph is not a measurement or live audio processing.
+The editor targets B170 and B192 only. **Only Apply to headphones sends the draft.** The preview graph models eight peaking filters at 44.1 kHz. The points show individual gains; the line shows the combined response. Overlapping filters can move the line away from a point. The graph is not a measurement or live audio processing.
 
 | Parameter | Range | How to adjust |
 | --- | --- | --- |
@@ -42,7 +43,11 @@ The editor accepts an empty slot or a compatible eight-band curve. It will not c
 
 ### The window says the headphones are disconnected
 
-Connect the **Headphone (1) Pro** in your system Bluetooth settings. If shown, **Bluetooth settings** opens GNOME’s Bluetooth panel. Select **Check again**, or wait for the next connection check. The window checks BlueZ about every 15 seconds. If two matching units are connected, disconnect one.
+Connect one of the [listed devices](device-research.md) in system Bluetooth settings. If shown, **Bluetooth settings** opens GNOME’s Bluetooth panel. Select **Check again**, or wait for the next connection check. The window checks BlueZ about every 15 seconds. If two matching units are connected, disconnect one.
+
+### A bud or case is missing
+
+A dash means the device did not report that component. A `+` after a percentage means charging. Open the case or wake the buds and use **Refresh**. The periodic BlueZ check updates the overall percentage, not the individual parts.
 
 ### Battery works but settings do not
 

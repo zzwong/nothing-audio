@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-./build.sh test app/protocol_tests.blood app/curve_tests.blood --release
+./build.sh test app/protocol_tests.blood app/curve_tests.blood app/models_tests.blood --release
 ./build.sh
 (cd .build && blood check nothing.main && blood lint app/*.blood)
 cc -Wall -Wextra -Werror -fsyntax-only native/*.c
@@ -43,6 +43,7 @@ check offline 0 1 '.connected == false' status
 check timeout 0 1 '.error | contains("No model")' wear off
 check ignore 1 1 '.anc == "high" and (.error | contains("not confirmed"))' anc low
 FIXTURE=timeout WRITES=0 dbus-run-session -- /usr/bin/python3 tests/bluez.py /usr/bin/python3 tests/contention.py
+/usr/bin/python3 tests/models.py
 if [[ ${1:-} == --ui ]]; then
     xvfb-run -a -s '-screen 0 940x734x24' env -u WAYLAND_DISPLAY \
         VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json WRITES=7 TEST_MPRIS=1 \

@@ -2,6 +2,8 @@ namespace nothing
 
 extern service Radio {
     fn discover() -> i32 = "nb_discover";
+    fn target() -> u32 = "nb_target";
+    fn legacy() -> i32 = "nb_legacy";
     fn open() -> i32 = "nb_open";
     fn close() = "nb_close";
     fn send(data: [u8]) -> i32 = "nb_send";
@@ -21,14 +23,15 @@ fn checksum(data: [u8]) -> u16 {
     crc
 }
 
-fn frame(code: u16, seq: u8, payload: [u8]) -> std.bytes.Bytes {
+fn frame(code: u16, seq: u8, payload: [u8], legacy: bool = false) -> std.bytes.Bytes {
     let b = std.bytes.Bytes.with_capacity(10 + payload.len())
     b.push_byte(0x55)
-    b.push_u16_le(0x160)
+    b.push_u16_le(if legacy { 0x140 } else { 0x160 })
     b.push_u16_le(code)
     b.push_u16_le(payload.len().to_u16())
     b.push_byte(seq)
     b.push_bytes(payload)
+    if legacy { return b }
     let crc = checksum(b)
     b.push_u16_le(crc)
     b
@@ -39,32 +42,36 @@ fn word(data: [u8], index: u64) -> u16 {
 }
 
 // Keep partial frames and ignore unsolicited events, never an unverified reply.
-fn extract(mut b: std.bytes.Bytes, expected: u16, seq: u8) -> Option<Vec<u8>> {
+fn extract(mut b: std.bytes.Bytes, expected: u16, seq: u8, legacy: bool = false) -> Option<Vec<u8>> {
     while b.len() >= 8 {
         let data = b.view_of()
         let n = word(data, 5).to_u64()
-        if data[0] != 0x55 || word(data, 1) != 0x160 || n > 1024 {
+        let control = word(data, 1)
+        let plain = legacy && control == 0x140
+        if data[0] != 0x55 || (!plain && control != 0x160) || n > 1024 {
             b.consume(1)
             continue
         }
-        if b.len() < n + 10 { break }
-        if checksum(data[..n+8]) != word(data, n+8) {
+        let size = n + (if plain { 8u64 } else { 10u64 })
+        if b.len() < size { break }
+        if !plain && checksum(data[..n+8]) != word(data, n+8) {
             b.consume(1)
             continue
         }
         if word(data, 3) == expected && data[7] == seq {
             let out: Vec<u8> = []
             for x in data[8..n+8] { out.push(x) }
-            b.consume(n+10)
+            b.consume(size)
             return .Some(move out)
         }
-        b.consume(n+10)
+        b.consume(size)
     }
     .None
 }
 
 fn request(code: u16, seq: u8, payload: [u8]) -> Option<Vec<u8>> needs { Radio } {
-    let tx = frame(code, seq, payload)
+    let legacy = Radio.legacy() == 1
+    let tx = frame(code, seq, payload, legacy)
     if Radio.send(tx) != 1 { return .None }
     let rx = std.bytes.Bytes.with_capacity(2048)
     let scratch = std.bytes.Bytes.zeroed(1024)
@@ -72,7 +79,7 @@ fn request(code: u16, seq: u8, payload: [u8]) -> Option<Vec<u8>> needs { Radio }
         let n = Radio.receive(mut scratch.slice_mut(0, 1024))
         if n <= 0 { return .None }
         rx.push_bytes(scratch.view_range(0, n.to_u64()))
-        if extract(mut rx, code & 0x7fff, seq) is .Some(answer) { return .Some(move answer) }
+        if extract(mut rx, code & 0x7fff, seq, legacy) is .Some(answer) { return .Some(move answer) }
     }
     .None
 }

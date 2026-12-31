@@ -94,10 +94,10 @@ fn offline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let reading = d.pending is .Some(.Read)
     v.col("offline", ui.Box { h: .Fixed(if narrow { 348.0 } else { 562.0 }), style: paper, align: .Center, justify: .Center, gap: 16.0 }) { mut v =>
         v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
-        label(mut v, "Headphone (1) Pro", 26.0, 0x19191b, ui.FACE_SEMIBOLD)
+        label(mut v, "Nothing Audio", 26.0, 0x19191b, ui.FACE_SEMIBOLD)
         let message = if reading { "Checking connection…" }
             else if d.status.error == DISCONNECTED && narrow { "Connect in Bluetooth settings." }
-            else if d.status.error == DISCONNECTED { "Not connected. Turn on your headphones or connect in Bluetooth settings." }
+            else if d.status.error == DISCONNECTED { "Connect a Nothing or CMF audio device in Bluetooth settings." }
             else { d.status.error.clone() }
         label(mut v, message, 13.0, 0x48484a, ui.FACE_REGULAR)
         v.row("connect", ui.Box { align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
@@ -115,21 +115,26 @@ fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
     let dim = v.style(ui.Style { bg: .Some(ink(0xc5c4be)), radius: 1.5 })
     v.col("equipment", ui.Box { w: .Fixed(278.0), h: .Fixed(562.0), style: paper, pad: ui.Insets.all(20.0), align: .Center, justify: .SpaceBetween }) { mut v =>
         connection(mut v, d)
-        label(mut v, "Headphone (1) Pro", 24.0, 0x1a1a1d, ui.FACE_SEMIBOLD)
-        v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones)
+        let title = device_title(s)
+        label(mut v, title, if title.len() > 17 { 19.0 } else { 23.0 }, 0x1a1a1d, ui.FACE_SEMIBOLD)
+        device_art(mut v, s)
         v.row("battery", ui.Box { gap: 3.0, align: .Center }) { mut v =>
-            if s.battery >= 0 {
+            if has_batteries(s) {
+                v.space()
+                label(mut v, parts_label(s), 12.0, 0x212123, ui.FACE_MONO)
+                v.space()
+            } else if s.battery >= 0 {
                 label(mut v, "Battery", 13.0, 0x46464a, ui.FACE_MEDIUM)
                 v.space()
                 for i in 0..20 {
                     v.rect("cell$i", ui.Box { w: .Fixed(3.5), h: .Fixed(12.0), style: if s.battery > i.to_i32()*5 { lit } else { dim } })
                 }
                 v.space()
-                label(mut v, "${s.battery}%", 13.0, 0x212123, ui.FACE_MONO)
+                label(mut v, part(s.battery, s.charging, 6), 13.0, 0x212123, ui.FACE_MONO)
             } else { label(mut v, "Battery unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
         }
         rule(mut v, "line", 0xc8c7c1)
-        if t.volume >= 0 && s.connected {
+        if t.volume >= 0 && s.name != "" {
             let over = v.hover_within(v.scope_id().child("dial-controls").child("volume-knob"))
             label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "VOLUME  /  DRAG UP OR DOWN" } else { "VOLUME" }, 12.0, 0x464649, ui.FACE_MONO)
             v.row("dial-controls", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
@@ -138,7 +143,7 @@ fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
                 paper_button(mut v, "up", "+", 32.0, .Set(.Volume(t.output), t.volume+2), false)
             }
             mute_button(mut v, t)
-        } else { label(mut v, "Headphone output unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
+        } else { label(mut v, "Audio output unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }
         rule(mut v, "bottom", 0xc8c7c1)
         v.row("device-footer", ui.Box { align: .Center }) { mut v =>
             if s.firmware != "" { label(mut v, "Firmware ${s.firmware}", 12.0, 0x525255, ui.FACE_REGULAR) }
@@ -151,14 +156,16 @@ fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
 fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 16.0 })
     v.row("equipment", ui.Box { style: paper, pad: ui.Insets.all(14.0), gap: 12.0, align: .Center }) { mut v =>
-        if width >= 560.0 { v.canvas("headphones", ui.Size { w: 166.0, h: 140.0 }, headphones) }
+        if width >= 560.0 { device_art(mut v, d.status) }
         v.col("info", ui.Box { gap: 9.0 }) { mut v =>
             connection(mut v, d)
-            label(mut v, "Headphone (1) Pro", if width < 400.0 { 16.0 } else { 21.0 }, 0x171719, ui.FACE_SEMIBOLD)
-            if d.status.battery >= 0 { label(mut v, "Battery ${d.status.battery}%", 13.0, 0x424247, ui.FACE_MEDIUM) }
+            let name = device_title(d.status)
+            label(mut v, name, if width < 400.0 || name.len() > 17 { 16.0 } else { 21.0 }, 0x171719, ui.FACE_SEMIBOLD)
+            if has_batteries(d.status) { label(mut v, parts_label(d.status), 11.0, 0x424247, ui.FACE_MONO) }
+            else if d.status.battery >= 0 { label(mut v, "Battery ${d.status.battery}%", 13.0, 0x424247, ui.FACE_MEDIUM) }
             paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false)
         }
-        if d.track.volume >= 0 && d.status.connected {
+        if d.track.volume >= 0 && d.status.name != "" {
             v.col("output", ui.Box { w: .Fixed(90.0), align: .Center }) { mut v =>
                 label(mut v, "Volume", 12.0, 0x363639, ui.FACE_MEDIUM)
                 volume_dial(mut v, d, 86.0)

@@ -6,14 +6,14 @@ The most useful contributions are reproducible device reports, protocol fixtures
 
 ## Report a device
 
-Use the [device report form](https://github.com/zzwong/nothing-audio/issues/new?template=device.yml). Include the marketed model name, firmware version if known, Linux distribution, desktop session and whether the device works in the system Bluetooth settings. Say what you expected and what happened. For the supported B192, the following commands only read state:
+Use the [device report form](https://github.com/zzwong/nothing-audio/issues/new?template=device.yml). Include the marketed model name, firmware version if known, Linux distribution, desktop session and whether the device works in the system Bluetooth settings. Say what you expected and what happened. For any listed model, the following commands only read state:
 
 ```sh
 .build/nothing-audio battery --json
 .build/nothing-audio status --json
 ```
 
-Inspect the output before sharing it. Remove Bluetooth addresses, serial numbers, names of paired devices, personal paths and unrelated music or account data. Do not attach raw Bluetooth traffic. Other models are expected to be refused; you do not need to disable the model check to request support.
+Inspect the output before sharing it. Remove Bluetooth addresses, serial numbers, names of paired devices, personal paths and unrelated music or account data. Do not attach raw Bluetooth traffic. If the app refuses an unknown model, include the reported product ID. You do not need to disable the model check to request support.
 
 If a setting changed unexpectedly, report the original value, the action and the observed result. Do not repeat a failed write just to collect evidence. Use a private channel for sensitive material rather than posting it in a public issue.
 

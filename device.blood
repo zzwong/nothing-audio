@@ -5,6 +5,11 @@ struct Status {
     connected: bool = false
     battery: i32 = -1
     model: str = ""
+    name: str = ""
+    left: i32 = -1
+    right: i32 = -1
+    case_battery: i32 = -1
+    charging: u8 = 0
     wear: str = "unknown"
     anc: str = "unknown"
     eq: str = "unknown"
@@ -18,7 +23,7 @@ struct Status {
 }
 
 @derive(Copy, Eq)
-enum Action { Battery, Read, Apply, Bypass, Wear(u8), Anc(u8), Preset(u8), Spatial(u8), Latency(u8), Dual(u8) }
+enum Action { Battery, Read, Apply, Bypass, Wear(u8), Anc(u8), Preset(u8), Listening(u8), Spatial(u8), Latency(u8), Dual(u8) }
 
 fn mode(value: u8) -> str {
     match value {
@@ -53,12 +58,19 @@ fn noise(data: [u8]) -> u8 {
 }
 
 fn read_settings(mut s: Status, seq: u8) -> bool needs { Radio } {
-    let .Some(features) = request(0xc00e, seq, b"") else { return false }
-    let .Some(levels) = request(0xc01e, seq + 1, [3u8]) else { return false }
-    s.wear = match feature(features) { 1 => "on", 0 => "off", _ => "unknown" }
-    s.anc = mode(noise(levels))
+    let p = product(s.model)
+    s.wear = "unknown"
+    s.anc = "unknown"
+    if p.wear && request(0xc00e, seq, b"") is .Some(features) {
+        s.wear = switch_name(feature(features))
+    }
+    if noise_allowed(p.noise, 1, s.firmware) && request(0xc01e, seq + 1, [3u8]) is .Some(levels) {
+        let n = noise(levels)
+        if (p.noise == .Basic || p.noise == .Stick) && n >= 1 && n <= 4 { s.anc = "high" }
+        else if noise_allowed(p.noise, n, s.firmware) { s.anc = mode(n) }
+    }
     read_audio(mut s, seq + 2)
-    true
+    s.wear != "unknown" || s.anc != "unknown" || s.eq != "unknown" || s.latency != "unknown" || s.spatial != "unknown" || s.dual != "unknown"
 }
 
 fn change(action: Action, s: Status) -> bool needs { Radio } {
@@ -67,8 +79,9 @@ fn change(action: Action, s: Status) -> bool needs { Radio } {
     let reply = match action {
         .Wear(v) => request(0xf004, 10, [1u8, 1, v])
         .Anc(v) => request(0xf00f, 10, [1u8, v, 0])
-        .Preset(v) => request(0xf010, 10, [v])
-        .Spatial(v) => request(0xf052, 10, [if v == 0 { 0u8 } else { 1u8 }, if v == 2 { 1u8 } else { 0u8 }])
+        .Preset(v) => if product(s.model).tuning == .Curve { request(0xf010, 10, [v]) } else { request(0xf010, 10, [v, 0u8]) }
+        .Listening(v) => request(0xf01d, 10, [v, 0u8])
+        .Spatial(v) => request(0xf052, 10, [match v { 0 => 0u8, 3 => 2u8, 4 => 3u8, _ => 1u8 }, if v == 2 { 1u8 } else { 0u8 }])
         .Latency(v) => request(0xf040, 10, [if v == 1 { 1u8 } else { 2u8 }])
         .Dual(v) => request(0xf01a, 10, [v])
         _ => return false
@@ -77,20 +90,23 @@ fn change(action: Action, s: Status) -> bool needs { Radio } {
     ack.len() == 0 || (ack.len() == 1 && ack[0] == 0)
 }
 
-const DISCONNECTED: str = "Connect your Headphone (1) Pro in Bluetooth settings."
+const DISCONNECTED: str = "Connect a Nothing or CMF audio device in Bluetooth settings."
 
-fn transaction(action: Action, payload: str) -> Status needs { Radio } {
+fn transaction(action: Action, payload: str, expected: u32 = 0) -> Status needs { Radio } {
     defer Radio.close()
     let pct = Radio.discover()
     if pct < 0 {
         return Status { error: match pct {
             -2 => DISCONNECTED
-            -3 => "Connect only one Headphone (1) Pro."
+            -3 => "Connect only one Nothing or CMF audio device."
             _ => "Bluetooth service unavailable."
         } }
     }
     let s = Status { connected: true, battery: if pct <= 100 { pct } else { -1 } }
     if action == .Battery { return s }
+    if expected != 0 && expected != Radio.target() {
+        return Status { error: "The connected device changed. Refresh before editing." }
+    }
     let rc = Radio.open()
     if rc < 0 {
         s.error = match rc {
@@ -104,17 +120,24 @@ fn transaction(action: Action, payload: str) -> Status needs { Radio } {
         s.error = "No model reply. Refresh to try again."
         return s
     }
-    if id.len() != 2 || word(id, 0) != 0xb192 {
+    s.model = model_code(id)
+    let p = product(s.model)
+    if p.name == "" || (Radio.legacy() == 1 && s.model != "B181") {
         s.error = "Unrecognized model. Controls disabled."
         return s
     }
-    s.model = "B192"
+    s.name = p.name.clone()
+    if request(0xc042, 9, b"") is .Some(data) { s.firmware = version_text(data) }
+    if request(0xc007, 24, b"") is .Some(levels) { read_batteries(mut s, levels) }
+    if !supports(p, action, s.firmware) {
+        s.error = "This control is not supported on ${s.name} (${s.model})."
+        return s
+    }
     if !read_settings(mut s, 2) {
         s.error = "No settings reply. Refresh to try again."
         return s
     }
-    if request(0xc042, 9, b"") is .Some(data) { s.firmware = version_text(data) }
-    fetch_curve(mut s, 20)
+    if p.tuning == .Curve { fetch_curve(mut s, 20) }
     if action == .Apply {
         if !apply_curve(mut s, payload) { s.error = "EQ not confirmed. Refresh before trying again." }
     } else if action == .Bypass {

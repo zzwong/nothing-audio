@@ -29,13 +29,29 @@ def crc(buf):
 
 
 scenario = os.getenv('FIXTURE', '')
+model = os.getenv('PRODUCT', 'BFFF' if scenario == 'other' else 'B192')
+legacy = model == 'B181'
+single_unit = model in ('B164', 'B170', 'B175', 'B186', 'B192', 'B198')
+listening = model in 'B168 B172 B175 B179 B184 B185 B187 B189 B193 B195 B197'.split()
 wear, anc = 1, 1
+seen = []
 settings = {0xc01f: b'\x00', 0xc04c: bytes([int(scenario == 'advanced')]),
             0xc04f: b'\x00\x00', 0xc041: b'\x02', 0xc027: b'\x00', 0xc042: b'1.0.1.43'}
 settings[0xc04d] = bytes(110)
+settings[0xc007] = bytes([1, 6, 74] if single_unit else [3, 3, 70, 2, 95, 4, 138])
+if model == 'B201': settings[0xc007] = bytes([1, 3, 100])
+if model == 'B157' and scenario != 'old': settings[0xc042] = b'1.0.2.18'
+if listening:
+    del settings[0xc01f]
+    settings[0xc050] = bytes([1])
 updates = {0xf010: (0xc01f, [bytes([n]) for n in range(4)]),
            0xf052: (0xc04f, [b'\x00\x00', b'\x01\x00', b'\x01\x01']),
            0xf040: (0xc041, [b'\x01', b'\x02']), 0xf01a: (0xc027, [b'\x00', b'\x01'])}
+if model not in ('B170', 'B192'):
+    updates[0xf010] = (0xc01f, [bytes([n, 0]) for n in range(4)])
+if model in ('B175', 'B186', 'B198'):
+    updates[0xf052] = (0xc04f, [bytes([n, 0]) for n in (0, 2, 3)])
+if listening: updates[0xf01d] = (0xc050, [bytes([n, 0]) for n in range(1, 6)])
 if scenario == 'unsupported': settings[0xc04f] = b'\x03\x00'
 writes = []
 
@@ -44,9 +60,11 @@ def peer(sock):
     global wear, anc
     with sock:
         while header := sock.recv(8, socket.MSG_WAITALL):
-            _, _, cmd, n, seq = struct.unpack('<BHHHB', header)
-            tail = sock.recv(n + 2, socket.MSG_WAITALL)
-            assert crc(header + tail[:-2]) == tail[-2:]
+            _, control, cmd, n, seq = struct.unpack('<BHHHB', header)
+            assert control == (0x140 if legacy else 0x160)
+            seen.append(cmd)
+            tail = sock.recv(n, socket.MSG_WAITALL) + bytes(2) if legacy else sock.recv(n + 2, socket.MSG_WAITALL)
+            if not legacy: assert crc(header + tail[:-2]) == tail[-2:]
             if scenario == 'timeout': continue
             if cmd in settings:
                 assert tail[:-2] == (b'\x00' if cmd == 0xc04d else b'')
@@ -84,18 +102,20 @@ def peer(sock):
                     data = bytes([0])
             else:
                 assert tail[:-2] == (bytes([3]) if cmd == 0xc01e else b'')
-                data = {0xc01c: bytes.fromhex('70 b1' if scenario == 'other' else '92 b1'),
+                data = {0xc01c: bytes.fromhex(model)[::-1],
                         0xc00e: bytes([1, 1, wear]), 0xc01e: bytes([1, anc, 0, 2, 1, 0])}[cmd]
-            buf = struct.pack('<BHHHB', 85, 352, cmd & 32767, len(data), seq) + data
+            buf = struct.pack('<BHHHB', 85, control, cmd & 32767, len(data), seq) + data
             sock.sendall(buf[:4])
-            sock.sendall(buf[4:] + crc(buf))
+            sock.sendall(buf[4:] if legacy else buf[4:] + crc(buf))
 
 
 class BlueZ(dbus.service.Object):
     @dbus.service.method('org.freedesktop.DBus.ObjectManager', out_signature='a{oa{sa{sv}}}')
     def GetManagedObjects(self):
-        obj = {'org.bluez.Device1': dict(Name='Nothing Headphone (1) Pro',
-               Connected=scenario != 'offline', Paired=True, UUIDs=[uuid])}
+        label = 'Nothing ear (1)' if legacy else 'Renamed Bluetooth audio'
+        obj = {'org.bluez.Device1': dict(Name=label,
+               Connected=scenario != 'offline', Paired=scenario != 'unpaired',
+               UUIDs=[uuid if scenario != 'foreign' else '0000110b-0000-1000-8000-00805f9b34fb'])}
         return {path: obj, path + '_2': obj} if scenario == 'two' else {path: obj}
 
     @dbus.service.method('org.freedesktop.DBus.Properties', in_signature='ss', out_signature='v')
@@ -133,6 +153,12 @@ if os.getenv('TEST_MPRIS'):
 proc = subprocess.Popen(sys.argv[1:])
 GLib.child_watch_add(proc.pid, lambda pid, code: (setattr(proc, 'returncode', os.waitstatus_to_exitcode(code)), loop.quit()))
 loop.run()
+if scenario in ('foreign', 'unpaired', 'offline', 'two'): assert not seen
+if scenario == 'other': assert seen == [0xc01c]
+if model in ('B174', 'B189') or (model == 'B157' and scenario == 'old'): assert 0xc01e not in seen
+if model not in ('B170', 'B192'): assert 0xc04d not in seen
+if model in ('B174', 'B175', 'B185', 'B186', 'B189', 'B198'): assert 0xc00e not in seen
+if listening: assert 0xc01f not in seen
 if 'WRITES' in os.environ and len(writes) != int(os.environ['WRITES']):
     print('Unexpected writes:', writes, file=sys.stderr)
     sys.exit(3)

@@ -6,6 +6,8 @@
 #include <pthread.h>
 #include "jobs.h"
 #include <spawn.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -26,7 +28,7 @@ void nb_settings(void) {
 
 static pid_t child;
 static int output = -1;
-int nb_start(const char *cmd, size_t n, const char *value, size_t len) {
+int nb_start(const char *cmd, size_t n, const char *value, size_t len, uint32_t expected) {
     char command[24] = {0}, arg[1536] = {0};
     if (!n || n >= sizeof command || len >= sizeof arg) return 0;
     memcpy(command, cmd, n);
@@ -35,7 +37,9 @@ int nb_start(const char *cmd, size_t n, const char *value, size_t len) {
     if (output >= 0 || pipe2(fd, O_CLOEXEC) < 0) return 0;
     posix_spawn_file_actions_t actions;
     if (posix_spawn_file_actions_init(&actions)) goto fail;
-    char *argv[] = {"nothing-audio", command, *arg ? arg : "--json", *arg ? "--json" : NULL, NULL};
+    char target[16];
+    snprintf(target, sizeof target, "%u", expected);
+    char *argv[] = {"nothing-audio", "--window", target, command, *arg ? arg : "--json", *arg ? "--json" : NULL, NULL};
     int rc = posix_spawn_file_actions_adddup2(&actions, fd[1], STDOUT_FILENO);
     if (!rc) rc = posix_spawn(&child, "/proc/self/exe", &actions, NULL, argv, environ);
     posix_spawn_file_actions_destroy(&actions);

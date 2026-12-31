@@ -1,0 +1,51 @@
+namespace nothing
+
+test "little-endian product replies distinguish revisions and reject unknowns" {
+    assert model_code([0x01u8, 0xb2]) == "B201"
+    assert model_code([0x70u8, 0xb1]) == "B170"
+    assert model_code([0x70u8]) == ""
+    assert product("B172").dual == .ReadOnly
+    assert product("B195").dual == .Switch
+    assert !supports(product("BFFF"), .Latency(1), "")
+}
+
+test "part batteries are optional, unordered and independent of the aggregate" {
+    let status = Status { battery: 85 }
+    read_batteries(mut status, [3u8, 4, 138, 2, 70, 3, 75])
+    assert status.left == 70 && status.right == 75 && status.case_battery == 10
+    assert status.charging == 16 && status.battery == 85
+    read_batteries(mut status, [1u8, 3, 100])
+    assert status.right == 100 && status.left == -1 && status.case_battery == -1
+    assert status.charging == 0
+    read_batteries(mut status, [2u8, 2, 50, 2, 60])
+    assert status.left == -1 && status.right == 100
+    read_batteries(mut status, [2u8, 2, 50])
+    assert status.left == -1
+    read_batteries(mut status, [1u8, 6, 0x80])
+    assert status.battery == 0 && status.charging == 64
+}
+
+test "firmware and model capabilities override plausible feature replies" {
+    assert !supports(product("B157"), .Anc(1), "1.0.1.56")
+    assert supports(product("B157"), .Anc(1), "1.0.2.3")
+    assert !supports(product("B157"), .Anc(1), "1.0.20.3")
+    assert !available(.Anc(1), Status { model: "B174", anc: "off" })
+    assert !available(.Wear(1), Status { model: "B198", wear: "off" })
+    assert !available(.Dual(1), Status { model: "B155", dual: "off" })
+    assert available(.Listening(1), Status { model: "B175", eq: "custom" })
+    assert !available(.Preset(0), Status { model: "B175", eq: "rock" })
+    assert spatial_mode([2u8,0], .Stage) == "concert"
+    assert spatial_mode([2u8,0], .Tracking) == "unknown"
+    assert spatial_mode([1u8], .Fixed) == "fixed"
+}
+
+test "Ear 1 framing remains separate from CRC-bearing traffic" {
+    let plain = frame(0x401c, 1, [0x81u8,0xb1], true)
+    assert plain.len() == 10
+    let wrong = plain.clone()
+    assert extract(mut wrong, 0x401c, 1) is .None
+    assert extract(mut plain, 0x401c, 1, true) is .Some(id) && model_code(id) == "B181"
+    let bad = frame(0x401c, 1, [0x81u8,0xb1])
+    bad.put_u16_le(10, 0)
+    assert extract(mut bad, 0x401c, 1, true) is .None
+}

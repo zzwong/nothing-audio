@@ -1,6 +1,6 @@
 namespace nothing
 
-const USAGE: str = "nothing-audio [desktop | status | battery | wear on|off | anc high|mid|low|adaptive|off|transparency | eq balanced|bass|treble|voice | spatial off|fixed|tracking | latency on|off | dual on|off] [--json]"
+const USAGE: str = "nothing-audio [desktop | status | battery | wear on|off | anc high|mid|low|adaptive|off|transparency | eq balanced|bass|treble|voice|rock|electronic|pop|vocals|classical | spatial off|fixed|tracking|concert|theatre | latency on|off | dual on|off] [--json]"
 
 fn parse(args: Vec<str>, n: u64) -> Option<Action> {
     if n == 1 && args[0] == "status" { return .Some(.Read) }
@@ -10,6 +10,7 @@ fn parse(args: Vec<str>, n: u64) -> Option<Action> {
     if n != 2 { return .None }
     for action in [Action.Wear(0), .Wear(1), .Anc(1), .Anc(2), .Anc(3), .Anc(4), .Anc(5), .Anc(7),
                    .Preset(0), .Preset(1), .Preset(2), .Preset(3), .Spatial(0), .Spatial(1), .Spatial(2),
+                   .Spatial(3), .Spatial(4), .Listening(1), .Listening(2), .Listening(3), .Listening(4), .Listening(5),
                    .Latency(0), .Latency(1), .Dual(0), .Dual(1)] {
         if command(action) == args[0] && argument(action) == args[1] { return .Some(action) }
     }
@@ -24,6 +25,16 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             std.sys.Stdio.write_out("$USAGE\n")?
             return 0
         }
+        let window = args.len() >= 4 && args[0] == "--window"
+        let expected: u32 = 0
+        if window {
+            let value = std.num.parse_u64(args[1]) ?? return 2
+            if value > 4294967295 { return 2 }
+            expected = value.to_u32()
+            let rest: Vec<str> = []
+            for i in 2..args.len() { rest.push(args[i].clone()) }
+            args = move rest
+        }
         let n = args.len()
         let json = n > 0 && args[n - 1] == "--json"
         if json { n -= 1 }
@@ -31,19 +42,33 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             std.sys.Stdio.eprintln(USAGE)
             return 2
         }
-        let s = transaction(action, if action == .Apply { args[1].clone() } else { "" })
-        if json {
+        let s = transaction(action, if action == .Apply { args[1].clone() } else { "" }, expected)
+        let exit: u8 = if s.error == "" { 0 } else { 1 }
+        if window {
+            let reply = WorkerReply { target: if s.connected { Radio.target() } else { 0 }, status: move s }
+            std.sys.Stdio.write_out("${std.json.encode(reply)}\n")?
+        } else if json {
             std.sys.Stdio.write_out("${std.json.encode(s)}\n")?
         } else {
             if s.connected {
                 let pct = if s.battery < 0 { "unknown" } else { "${s.battery}%" }
-                std.sys.Stdio.write_out("Nothing Headphone (1) Pro  ·  $pct\n")?
+                let title = if s.name == "" { "Bluetooth audio" } else { "${s.name} (${s.model})" }
+                std.sys.Stdio.write_out("$title  ·  $pct\n")?
+                if s.left >= 0 || s.right >= 0 || s.case_battery >= 0 {
+                    std.sys.Stdio.write_out("Left ${part(s.left,s.charging,2)}  Right ${part(s.right,s.charging,3)}  Case ${part(s.case_battery,s.charging,4)}\n")?
+                }
                 if action != .Battery {
-                    std.sys.Stdio.write_out("Noise control: ${s.anc}\nEQ: ${s.eq}\nSpatial audio: ${s.spatial}\nWear detection: ${s.wear}\nLow latency: ${s.latency}\nDual connection: ${s.dual}\nFirmware: ${s.firmware}\n")?
+                    if s.anc != "unknown" { std.sys.Stdio.write_out("Noise control: ${s.anc}\n")? }
+                    if s.eq != "unknown" { std.sys.Stdio.write_out("EQ: ${s.eq}\n")? }
+                    if s.spatial != "unknown" { std.sys.Stdio.write_out("Spatial audio: ${s.spatial}\n")? }
+                    if s.wear != "unknown" { std.sys.Stdio.write_out("Wear detection: ${s.wear}\n")? }
+                    if s.latency != "unknown" { std.sys.Stdio.write_out("Low latency: ${s.latency}\n")? }
+                    if s.dual != "unknown" { std.sys.Stdio.write_out("Dual connection: ${s.dual}\n")? }
+                    if s.firmware != "" { std.sys.Stdio.write_out("Firmware: ${s.firmware}\n")? }
                 }
             }
             if s.error != "" { std.sys.Stdio.eprintln(s.error) }
         }
-        if s.error == "" { 0 } else { 1 }
+        exit
     }
 }

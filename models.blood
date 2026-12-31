@@ -1,0 +1,131 @@
+namespace nothing
+
+// Identity comes from the C01C product reply, never the editable Bluetooth name.
+// These are ceilings: a missing or ambiguous read disables that control too.
+@derive(Copy, Eq)
+enum Shape { Headset, Stem, Stick, Open, Clip, Buds, Neckband }
+@derive(Copy, Eq)
+enum Noise { Full, Three, Two, Basic, Stick, None }
+@derive(Copy, Eq)
+enum Tuning { Basic, Advanced, Curve, Listening }
+@derive(Copy, Eq)
+enum Space { None, Fixed, Tracking, Stage }
+@derive(Copy, Eq)
+enum Dual { None, ReadOnly, Switch }
+
+struct Product {
+    name: str = ""
+    shape: Shape = .Stem
+    noise: Noise = .Full
+    tuning: Tuning = .Basic
+    spatial: Space = .None
+    wear: bool = true
+    dual: Dual = .Switch
+}
+
+fn product(id: str) -> Product {
+    match id {
+        "B170" => Product { name: "Nothing Headphone (1)", shape: .Headset, tuning: .Curve, spatial: .Tracking }
+        "B192" => Product { name: "Nothing Headphone (1) Pro", shape: .Headset, tuning: .Curve, spatial: .Tracking }
+        "B186" | "B198" => Product { name: "Nothing Headphone (a)", shape: .Headset, tuning: .Advanced, spatial: .Stage, wear: false }
+        "B181" => Product { name: "Nothing Ear (1)", noise: .Two, dual: .None }
+        "B155" => Product { name: "Nothing Ear (2)", tuning: .Advanced, dual: .ReadOnly }
+        "B157" => Product { name: "Nothing Ear (stick)", shape: .Stick, noise: .Stick, tuning: .Advanced, dual: .None }
+        "B162" | "B183" => Product { name: "Nothing Ear (a)" }
+        "B171" => Product { name: "Nothing Ear", tuning: .Advanced }
+        "B173" | "B201" => Product { name: "Nothing Ear (3)", tuning: .Advanced, spatial: .Fixed }
+        "B174" => Product { name: "Nothing Ear (open)", shape: .Open, noise: .None, tuning: .Advanced, wear: false }
+        "B190" => Product { name: "Nothing Ear (3a)", tuning: .Advanced, spatial: .Fixed }
+        "B163" => Product { name: "CMF Buds Pro", shape: .Buds, noise: .Three, dual: .None }
+        "B164" => Product { name: "CMF Neckband Pro", shape: .Neckband, spatial: .Fixed, wear: false, dual: .ReadOnly }
+        "B168" => Product { name: "CMF Buds", shape: .Buds, noise: .Basic, tuning: .Listening, dual: .ReadOnly }
+        "B172" | "B187" => Product { name: "CMF Buds Pro 2", shape: .Buds, tuning: .Listening, spatial: .Fixed, dual: .ReadOnly }
+        "B195" => Product { name: "CMF Buds Pro 2", shape: .Buds, tuning: .Listening, spatial: .Fixed }
+        "B175" => Product { name: "CMF Headphone Pro", shape: .Headset, tuning: .Listening, spatial: .Stage, wear: false }
+        "B179" | "B197" => Product { name: "CMF Buds 2", shape: .Buds, tuning: .Listening, spatial: .Fixed }
+        "B184" => Product { name: "CMF Buds 2 Plus", shape: .Buds, tuning: .Listening, spatial: .Fixed }
+        "B185" => Product { name: "CMF Buds 2a", shape: .Buds, noise: .Basic, tuning: .Listening, wear: false }
+        "B189" => Product { name: "CMF Clip Pro", shape: .Clip, noise: .None, tuning: .Listening, wear: false, spatial: .Fixed }
+        "B193" => Product { name: "CMF Buds Neo", shape: .Buds, tuning: .Listening, wear: false, spatial: .Fixed }
+        _ => Product { noise: .None, wear: false, dual: .None }
+    }
+}
+
+fn model_code(id: [u8]) -> str {
+    if id.len() != 2 { return "" }
+    let digits = b"0123456789ABCDEF"
+    let out = std.bytes.Bytes.with_capacity(4)
+    for n in [id[1], id[0]] {
+        out.push_byte(digits[(n >> 4).to_u64()])
+        out.push_byte(digits[(n & 15).to_u64()])
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+fn has_parts(p: Product) -> bool { !(p.shape is .Headset | .Neckband) }
+
+fn stick_anc(version: [u8]) -> bool {
+    let first = std.bytes.find_byte(version, 0, version.len(), 46)
+    if first >= version.len() { return false }
+    let second = std.bytes.find_byte(version, first+1, version.len(), 46)
+    second+2 < version.len() && version[second+1] == 50 && version[second+2] == 46
+}
+
+fn noise_allowed(kind: Noise, v: u8, firmware: str) -> bool {
+    match kind {
+        .None => false
+        .Stick => stick_anc(firmware) && (v == 1 || v == 5)
+        .Basic => v == 1 || v == 5 || v == 7
+        .Two => v == 1 || v == 3 || v == 5 || v == 7
+        .Three => v != 4 && mode(v) != "unknown"
+        .Full => mode(v) != "unknown"
+    }
+}
+
+fn supports(p: Product, a: Action, firmware: str) -> bool {
+    if p.name == "" { return false }
+    match a {
+        .Read | .Battery | .Latency(_) => true
+        .Dual(_) => p.dual == .Switch
+        .Wear(_) => p.wear
+        .Anc(v) => noise_allowed(p.noise, v, firmware)
+        .Preset(v) => p.tuning != .Listening && v <= 3
+        .Listening(v) => p.tuning == .Listening && p.shape != .Clip && v >= 1 && v <= 5
+        .Spatial(v) => match p.spatial {
+            .None => false
+            .Stage => v == 0 || v == 3 || v == 4
+            .Tracking => v <= 2
+            .Fixed => v <= 1
+        }
+        .Apply | .Bypass => p.tuning == .Curve
+    }
+}
+
+// Battery records are unordered and may omit either bud or a closed case.
+// Never manufacture the missing component from BlueZ's aggregate percentage.
+fn part(level: i32, charging: u8, id: u8) -> str {
+    if level < 0 { return "—" }
+    if (charging & (1u8 << id)) != 0 { return "$level%+" }
+    "$level%"
+}
+
+fn read_batteries(mut s: Status, data: [u8]) {
+    if data.len() == 0 || data.len() != 1 + data[0].to_u64()*2 { return }
+    let levels = [-1i32, -1, -1, -1, -1, -1, -1]
+    let charging: u8 = 0
+    for i in 0..data[0].to_u64() {
+        let key = data[1+i*2].to_u64()
+        if key != 2 && key != 3 && key != 4 && key != 6 { continue }
+        let raw = data[2+i*2]
+        let level = raw & 127
+        if level > 100 { continue }
+        if levels[key] != -1 { return }
+        levels[key] = level.to_i32()
+        if raw >= 128 { charging = charging | (1u8 << key.to_u8()) }
+    }
+    s.left = levels[2]
+    s.right = levels[3]
+    s.case_battery = levels[4]
+    s.charging = charging
+    if levels[6] >= 0 { s.battery = levels[6] }
+}

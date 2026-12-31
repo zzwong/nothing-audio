@@ -35,9 +35,9 @@ mv -f "$dir/lib/libwgpu_native.so.new" "$dir/lib/libwgpu_native.so"
 mv -f "$dir/nothing-audio.new" "$dir/nothing-audio"
 ln -sfn "$dir/nothing-audio" "$bin"
 printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Nothing Audio for Linux' \
-    'Comment=Adjust noise control and EQ on Nothing Headphone (1) Pro' \
+    'Comment=Manage Nothing and CMF headphones, earbuds and neckbands' \
     "Exec=\"$bin\" desktop" "Icon=$dir/mark.svg" 'Terminal=false' \
-    'Categories=AudioVideo;Audio;' 'Keywords=Nothing X;ANC;Bluetooth;Headphones;Equalizer;' \
+    'Categories=AudioVideo;Audio;' 'Keywords=Nothing X;CMF;ANC;Bluetooth;Headphones;Earbuds;Equalizer;' \
     'X-Nothing-Audio=true' > "$entry.new"
 mv -f "$entry.new" "$entry"
 echo "Installed $bin and $entry"

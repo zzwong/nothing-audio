@@ -21,3 +21,7 @@ sink=bluez_output.01_02_03_04_05_06.1
 /usr/bin/pactl get-sink-mute other | grep -q no
 /usr/bin/pactl get-sink-volume "$sink" | grep -q '50%'
 /usr/bin/pactl get-sink-mute "$sink" | grep -q yes
+/usr/bin/pactl set-sink-mute "$sink" 0
+for model in B155 B174 B175 B185 B189 B164 B157 B198; do
+    PRODUCT=$model TEST_MPRIS=preview WRITES=0 /usr/bin/python3 tests/bluez.py /usr/bin/python3 tests/ui.py --preview
+done

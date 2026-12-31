@@ -15,7 +15,14 @@
 #define PROFILE "/io/github/zzwong/NothingAudio/Control"
 static sd_bus *bus, *session;
 static char device[256], owner[256];
-static int stream = -1, ready, failed;
+static int stream = -1, ready, failed, legacy;
+// Private window-to-worker correlation only; not a hardware identifier or credential.
+uint32_t nb_target(void) {
+    uint32_t tag = 2166136261u;
+    for (const char *p = device; *p; ++p) tag = (tag ^ (uint8_t)*p) * 16777619u;
+    return tag ? tag : 1;
+}
+int nb_legacy(void) { return legacy; }
 static uint64_t now_us(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -41,7 +48,11 @@ static int matches(sd_bus_message *m) {
         if (sd_bus_message_exit_container(m) < 0 || sd_bus_message_exit_container(m) < 0) return -1;
     }
     if (sd_bus_message_exit_container(m) < 0) return -1;
-    return paired && connected && service && !strcmp(name, "Nothing Headphone (1) Pro");
+    if (!paired || !connected || !service) return 0;
+    // The first-generation Ear uses a different frame header. The name is
+    // only a framing hint: no settings are sent until the product ID agrees.
+    legacy = !strcasecmp(name, "Nothing Ear (1)") || !strcasecmp(name, "ear (1)");
+    return 1;
 }
 
 static int discover(sd_bus_message *m) {

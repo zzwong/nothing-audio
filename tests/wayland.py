@@ -63,6 +63,14 @@ try:
         assert '.set_maximized()' in trace.read_text(), 'maximize did not reach the compositor'
         move(-2000, -2000)
         move(1254, 20)
+        # Mutter can still be animating the maximize while input is routed.
+        # Confirm client-local coordinates instead of clicking a resize edge.
+        for _ in range(8):
+            x, y = location()
+            if abs(x - 1254) < 6 and abs(y - 20) < 6: break
+            move(1254-x, 20-y)
+        else:
+            raise AssertionError(('close button not reached', location()))
         print('close', location())
         pointer.NotifyPointerButton(272, True)
         pointer.NotifyPointerButton(272, False)

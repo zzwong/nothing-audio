@@ -4,20 +4,22 @@
 
 # Nothing Audio for Linux
 
-**A native desktop app and CLI for Nothing Headphone (1) Pro.**
+**A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.**
 
-[Get started](#get-started) · [Watch the demo](docs/controls.mp4) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
+[Get started](#get-started) · [Device list](docs/device-research.md) · [Watch the demo](docs/controls.mp4) · [Advanced EQ](#advanced-eq) · [CLI](docs/cli.md) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
 ![Nothing Audio for Linux showing the volume dial, noise control, EQ presets, spatial audio and playback bar](docs/desktop.png)
 
-Change noise cancellation without reaching for your phone. Tune eight EQ bands by dragging points on a graph. Turn down the headphones without turning down your speakers.
+Change noise cancellation without reaching for your phone. Check left, right and case batteries. Turn down your headphones without turning down your speakers. Controls and illustrations adapt to the connected product.
 
 The desktop and CLI share one `nothing-audio` executable, built with [Blood](https://github.com/anomalyco/blood). No account or always-on service. This is an unofficial companion, not affiliated with Nothing.
 
 > [!IMPORTANT]
-> **Hardware preview · Headphone (1) Pro (B192) only.** We verified settings reads on firmware `1.0.1.43`. Headphone writes, including EQ, have passed simulator tests only. The screenshots and [16-second demo](docs/controls.mp4) use simulated devices. [What’s verified →](docs/compatibility.md)
+> **Experimental support for [21 models across 27 product IDs](docs/device-research.md).** All profiles have simulator tests. Only Headphone (1) Pro (B192, firmware `1.0.1.43`) has hardware-tested settings reads. Device writes have been tested only in simulation. The screenshots and [16-second demo](docs/controls.mp4) use simulated devices. [What’s verified →](docs/compatibility.md)
+
+![Nothing Ear (2), Ear (open), CMF Buds 2a and CMF Neckband Pro in the simulated desktop](docs/device-gallery.png)
 
 ## Get started
 
@@ -30,7 +32,7 @@ cd nothing-audio
 .build/nothing-audio --help
 ```
 
-Pair and connect your headphones in Bluetooth settings. Try these read-only commands before changing anything:
+Pair and connect one Nothing or CMF audio device in Bluetooth settings. Try these read-only commands before changing anything:
 
 ```sh
 .build/nothing-audio battery    # BlueZ only
@@ -43,8 +45,8 @@ Run `./install.sh` to add **Nothing Audio for Linux** to your app launcher and `
 ## Listening
 
 - **Volume** — Drag the dial up or down, use −/+ or press the arrow keys. Volume and mute target only the matching Bluetooth output. The bar beside the song is for seeking.
-- **Noise control** — Choose Cancellation, Transparency or Off. Cancellation has Low, Mid, High and Adaptive settings.
-- **Sound** — Pick Balanced, Bass, Treble or Voice. Set spatial audio to Off, Fixed or Head tracking.
+- **Noise control** — Choose cancellation strength, Transparency or Off where available. Open-ear profiles without ANC omit the section.
+- **Sound** — Choose the EQ and spatial modes your product offers. For example, Nothing Ear has Balanced, Bass, Treble and Voice, while CMF Headphone Pro has five listening presets.
 - **Device** — Toggle wear detection, low latency and dual connection. Check battery, firmware and the active Bluetooth codec. The app does not switch codecs.
 - **Now Playing** — Control the displayed MPRIS player. That may not be the app playing through the headphones. Spotify cover art can load from `i.scdn.co`. [Privacy and routing →](docs/compatibility.md#privacy-and-audio-routing)
 
@@ -52,7 +54,7 @@ Run `./install.sh` to add **Nothing Audio for Linux** to your app launcher and `
 
 ![Advanced EQ with eight control points, a response curve and fine controls for frequency, gain and Q](docs/advanced-eq.png)
 
-Open **Advanced EQ** beside Equalizer. Drag a point sideways to change frequency or vertically to change gain. Select a frequency below the graph to reach overlapping points. For precise adjustments, drag a number or use its −/+ buttons.
+On **Headphone (1) and Headphone (1) Pro**, open **Advanced EQ** beside Equalizer. Drag a point sideways to change frequency or vertically to change gain. Select a frequency below the graph to reach overlapping points. For precise adjustments, drag a number or use its −/+ buttons.
 
 The line previews the combined response, **not a live audio effect**. Ctrl+Z undoes one edit. Esc discards the draft. **Apply to headphones** replaces the saved advanced curve. [Limits, readback and returning to presets →](docs/compatibility.md#advanced-eq)
 
@@ -67,7 +69,7 @@ For example, `nothing-audio anc adaptive` **changes** the noise setting and chec
 
 ## Other models
 
-Have a different pair? [See the device research](docs/device-research.md) and [report your model](CONTRIBUTING.md#report-a-device). A shared Bluetooth protocol does not guarantee that the same controls work on every device.
+Have a different pair? [Check the model and firmware notes](docs/device-research.md) and [report your model](CONTRIBUTING.md#report-a-device). A shared Bluetooth protocol does not guarantee that the same controls work on every device.
 
 ## More
 

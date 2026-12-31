@@ -2,6 +2,7 @@
 import ctypes as c
 import os
 import subprocess
+import sys
 import time
 
 assert os.environ['DBUS_SYSTEM_BUS_ADDRESS'] == os.environ['DBUS_SESSION_BUS_ADDRESS']
@@ -66,6 +67,10 @@ app = subprocess.Popen(['.build/nothing-audio', 'desktop'])
 try:
     time.sleep(1.2)
     assert app.poll() is None
+    if sys.argv[1:] == ['--preview']:
+        filename = '.build/' + os.environ['PRODUCT'] + '.png'
+        subprocess.run(['import', '-window', 'root', filename], check=True)
+        sys.exit(0)
     window = test_window()
     subprocess.run(['import', '-window', 'root', '.build/before.png'], check=True)
     film = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '60',
