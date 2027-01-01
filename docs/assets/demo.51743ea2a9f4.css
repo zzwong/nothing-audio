@@ -1,3 +1,67 @@
+/* The fold is the seam between the paper sleeve and the live console. */
+.hero { overflow:clip; overflow-clip-margin:16px; display:grid; grid-template-columns:54% 46%; align-items:center; margin:0; padding-block:clamp(30px,4vw,68px) }
+.intro { position:relative; z-index:1; padding:1rem 0 }
+.index,.hero small,.plate span,.terminal a { font:500 .78rem/1.45 ui-monospace,monospace }
+.index { display:block; text-transform:uppercase; letter-spacing:.1em; white-space:pre-wrap }
+.index::before { content:''; display:inline-block; width:.72em; height:.72em; background:var(--signal); border-radius:50%; margin-right:.8em }
+.hero h1 { overflow-wrap:anywhere; font:650 clamp(2.6rem,6.35vw,5rem)/1.04 system-ui,sans-serif; letter-spacing:-.075em; margin:1.5rem 0 1.8rem }
+.matrix { display:block; width:6.65em; max-width:100%; margin-top:.16em; fill:var(--signal) }
+.sr,#lift { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%) }
+.hero p { max-width:43ch; margin:0 1rem 2rem 0; color:#49494a; line-height:1.55; font-size:clamp(1rem,1.4vw,1.18rem); text-wrap:pretty }
+.hero .actions { gap:1.5rem; font-weight:600 }
+.actions .primary { background:var(--carbon); color:white; border-radius:3rem; padding:.95rem 1.45rem }
+.actions .primary:hover { background:#373739; color:white }
+.hero small { margin-top:1.2rem; color:#555553; white-space:pre-wrap }
+.drawing { position:relative; background:radial-gradient(#bebab1 .85px,transparent 1px) center/13px 13px }
+.plate { display:block; position:relative; aspect-ratio:1; cursor:pointer; isolation:isolate; -webkit-tap-highlight-color:transparent }
+.plate::before,.plate::after { content:'+'; position:absolute; color:#676763; font:24px/1 monospace; background:var(--stock); padding:3px }
+.plate::before { top:0; left:0 }
+.plate::after { bottom:0; right:0 }
+.plate img { position:absolute; width:100%; inset:0; transform:rotate(12deg); transition:transform .26s cubic-bezier(.2,.72,.2,1); user-select:none; pointer-events:none }
+.driver { filter:drop-shadow(0 16px 10px #27201742) drop-shadow(0 5px 3px #27201726) }
+.plate span { position:absolute; bottom:1%; left:1%; background:var(--stock); border:1px solid; border-radius:3rem; padding:.56rem 1rem; text-transform:uppercase; letter-spacing:.06em; white-space:pre }
+.plate:hover span { background:var(--carbon); color:white }
+#lift:focus-visible + .plate span { outline:3px solid var(--signal); outline-offset:4px }
+.close,#lift:checked + .plate .lift { display:none }
+#lift:checked + .plate .close { display:block }
+#lift:checked + .plate .driver { transform:translate(-17%,5%) scale(.76) rotate(-8deg) }
+#lift:checked + .plate .shell { transform:translate(22%,-8%) scale(.68) rotate(21deg); filter:drop-shadow(0 18px 10px #27201744) }
+.terminal { display:flex; align-items:center; gap:1.4rem; flex-wrap:wrap; padding:1.5rem 0; border-bottom:1px solid var(--edge) }
+.terminal code { color:#d8d8d5; background:none; overflow-wrap:anywhere; padding:0 }
+.terminal code::before { content:'$ '; color:var(--red) }
+.terminal .copy { margin:0; padding:.45rem 1rem; border:1px solid #59595d; border-radius:2rem; background:none }
+.terminal .copy:hover { background:#38383b }
+.terminal a { color:var(--muted); margin-left:auto }
+main > section:not(.hero) { margin:clamp(3rem,7vw,6rem) auto 0; max-width:1060px }
+main > section > .index { color:var(--muted); margin-bottom:1rem }
+main > section > .index::before { background:var(--red) }
+main > section > h2 { font-size:clamp(2.4rem,5vw,4rem); letter-spacing:-.065em; font-weight:550 }
+#try > p { max-width:58ch; margin-bottom:2.25rem }
+#try .note { margin:1.25rem auto; text-align:center }
+.links strong { font-size:1.35rem; letter-spacing:-.035em }
+#demo video { max-width:940px }
+@media(max-width:940px){
+  .hero .actions { gap:.8rem; font-size:.84rem }
+  .actions .primary { padding:.85rem 1rem }
+  .terminal { gap:.8rem }
+  .terminal .index { width:100% }
+  .terminal a { margin:0 }
+}
+@media(max-width:740px){
+  .hero { grid-template-columns:100%; padding:1.2rem 0 2.2rem; gap:1rem }
+  .hero h1 { font-size:clamp(2.2rem,12.3vw,4.6rem); margin:1rem 0 1.25rem }
+  .hero p { margin:0 0 1.3rem; font-size:1rem }
+  .hero small { font-size:.7rem; margin-top:1rem }
+  .drawing { width:min(100%,400px); margin:auto }
+  .plate img { transform:rotate(12deg) scale(.95) }
+  .plate span { font-size:.69rem }
+  .terminal code { width:100%; font-size:.82rem }
+  #lift:checked + .plate .driver { transform:translate(-19%,5%) scale(.69) rotate(-8deg) }
+  #lift:checked + .plate .shell { transform:translate(21%,-8%) scale(.64) rotate(21deg) }
+}
+@media(prefers-reduced-motion:reduce){ .plate img { transition:none } }
+@media(forced-colors:active){ .matrix { fill:CanvasText } }
+
 #console {
   display:grid; grid-template-columns:var(--panel-w) minmax(0,1fr); gap:20px 28px;
   max-width:940px; padding:16px 22px; margin:auto; font-size:14px; line-height:1.25;

@@ -1,0 +1,67 @@
+namespace site
+
+// The wordmark is drawn once at build time. Keep the real heading in the
+// document for selection, screen readers and text-only browsers.
+priv fn matrix(mut v: web.View<()>) {
+    let rows = [
+        "011100000000000000000100000010000000000000000000",
+        "010000000000000000000100000000000000000000000000",
+        "111000111000101100000100000010010110010001010001",
+        "010001000100110000000100000010011001010001001010",
+        "010001000100100000000100000010010001010001000100",
+        "010001000100100000000100000010010001010011001010",
+        "010000111000100000000111110010010001001101010001"
+    ]
+    let d = ""
+    for y in 0..7 {
+        for x in 0..48 {
+            if rows[y].byte(x) == 49 { d.push("M${x*10+1} ${y*10+5}a4 4 0 1 0 8 0a4 4 0 1 0-8 0") }
+        }
+    }
+    v.el("svg", class: "matrix", decorative: true) { v =>
+        v.attr("viewBox", "0 0 480 70")
+        v.el("path") { v => v.attr("d", d) }
+    }
+}
+
+priv fn cover(mut v: web.View<()>, driver: str, shell: str) {
+    v.cls("section", "hero") { v =>
+        v.div(class: "intro") { v =>
+            v.cls_text("span", "index", "Open source  /  Desktop + CLI")
+            v.h1 { v =>
+                v.text("Nothing Audio ")
+                v.cls_text("span", "sr", "for Linux")
+                matrix(mut v)
+            }
+            v.p { v => v.text("Tune your Nothing and CMF headphones on Linux. Change noise cancellation, shape your EQ and control playback without reaching for your phone.") }
+            v.div(class: "actions") { v =>
+                v.link("$REPO/releases/download/v0.1.0/nothing-audio-v0.1.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux ↓") }
+                link(mut v, "#try", "Try the controls →")
+            }
+            v.tag("small") { v =>
+                link(mut v, "$REPO/releases/tag/v0.1.0", "v0.1.0")
+                v.text("  /  x86-64  /  glibc 2.38+  /  ")
+                link(mut v, "build.html", "Install guide")
+            }
+        }
+        v.div(class: "drawing") { v =>
+            v.el("input", id: "lift", label: "Lift the earcup shell") { v => v.attr("type", "checkbox") }
+            v.el("label", class: "plate") { v =>
+                v.attr("for", "lift")
+                v.el("img", class: "driver") { v => v.attr("src", driver); v.attr("alt", "Illustrated earcup with a red speaker driver") }
+                v.el("img", class: "shell") { v => v.attr("src", shell); v.attr("alt", "") }
+                v.cls_text("span", "lift", "Lift shell  +")
+                v.cls_text("span", "close", "Refit shell  −")
+            }
+        }
+    }
+}
+
+priv fn terminal(mut v: web.View<()>) {
+    v.div(class: "terminal") { v =>
+        v.cls_text("span", "index", "Quick install")
+        v.code { v => v.text(INSTALL) }
+        v.el("button", class: "copy") { v => v.tap(.Copy { text: INSTALL, done: "Copied" }); v.text("Copy") }
+        link(mut v, "install.sh", "Review script ↗")
+    }
+}

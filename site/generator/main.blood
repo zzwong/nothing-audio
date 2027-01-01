@@ -43,27 +43,12 @@ priv fn footer(mut v: web.View<()>) {
     }
 }
 
-priv fn home(mut v: web.View<()>, wasm: str) {
-    v.cls("section", "hero") { v =>
-        v.h1 { v => v.text("Nothing Audio "); v.span { v => v.text("for Linux") } }
-        v.p { v => v.text("Control noise cancellation, tune your EQ and switch outputs on your desktop. A native app and CLI for Nothing and CMF headphones, earbuds and neckbands.") }
-        v.div(class: "actions") { v =>
-            v.link("$REPO/releases/download/v0.1.0/nothing-audio-v0.1.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux x86-64") }
-            link(mut v, "build.html", "Installation guide")
-            link(mut v, "$REPO/releases/tag/v0.1.0", "v0.1.0 ↗")
-        }
-        v.pre { v =>
-            v.code { v => v.text(INSTALL) }
-            v.el("button", class: "copy") { v => v.tap(.Copy { text: INSTALL, done: "Copied" }); v.text("Copy") }
-        }
-        v.tag("small") { v =>
-            link(mut v, "install.sh", "Review the installer")
-            v.text(" · No sudo required · glibc 2.38+ and ")
-            link(mut v, "build.html#prebuilt-release", "desktop libraries")
-        }
-    }
+priv fn home(mut v: web.View<()>, wasm: str, driver: str, shell: str) {
+    cover(mut v, driver, shell)
+    terminal(mut v)
     v.el("section", id: "try") { v =>
-        v.h2 { v => v.text("Try it in your browser") }
+        v.cls_text("span", "index", "01  /  Interactive demo")
+        v.h2 { v => v.text("Take the controls.") }
         v.p { v => v.text("Switch models or drag a band in Advanced EQ. This silent preview runs locally and never connects to your devices.") }
         v.mount(preview.app(), src: wasm, boot: .Visible)
         v.p(class: "note") { v =>
@@ -72,7 +57,8 @@ priv fn home(mut v: web.View<()>, wasm: str) {
         }
     }
     v.tag("section") { v =>
-        v.h2 { v => v.text("Get more from your headphones") }
+        v.cls_text("span", "index", "02  /  Field guide")
+        v.h2 { v => v.text("Know your gear.") }
         v.div(class: "links") { v =>
             guide_link(mut v, "device-research.html", "Find your model", "Compare controls across 21 Nothing and CMF models.")
             guide_link(mut v, "cli.html", "Use the CLI", "Check battery levels, read settings and get JSON output.")
@@ -80,7 +66,8 @@ priv fn home(mut v: web.View<()>, wasm: str) {
         }
     }
     v.el("section", id: "demo") { v =>
-        v.h2 { v => v.text("See the Linux app in action") }
+        v.cls_text("span", "index", "03  /  Screen recording")
+        v.h2 { v => v.text("16 seconds on Linux.") }
         v.el("video", label: "Silent walkthrough of playback, volume, noise control and the eight-band EQ") { v =>
             v.attr("controls", ""); v.attr("muted", ""); v.attr("playsinline", ""); v.attr("preload", "none")
             v.attr("poster", "desktop.png"); v.attr("src", "controls.mp4")
@@ -101,7 +88,9 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
     s.clean = true
     s.origin = "https://zzwong.github.io"
     let css = s.add_asset("site.css", "site.css")?
-    let demo = s.add_asset("demo.css", "demo.css")?
+    let demo = s.add_css_bundle("demo.css", ["cover.css", "demo.css"])?
+    let driver = s.add_asset("driver.svg", "driver.svg")?
+    let shell = s.add_asset("shell.svg", "shell.svg")?
     let wasm = s.add_asset("preview.wasm", "preview.wasm")?
     let head = web.Head {
         title: "Nothing Audio for Linux", description: "A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.",
@@ -109,7 +98,7 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
     }
     s.add_page("/", head) { v =>
         header(mut v, "")
-        v.main { v => home(mut v, wasm) }
+        v.main { v => home(mut v, wasm, driver, shell) }
         footer(mut v)
     }
     for slug in GUIDES { guide(mut s, slug, css, wasm)? }

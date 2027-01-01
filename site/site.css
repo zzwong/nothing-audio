@@ -1,10 +1,15 @@
 :root { color-scheme: dark; --ink:#f5f4ee; --muted:#b9b9c1; --red:#ff6858; --edge:#38383d; --panel:#232326 }
 * { box-sizing:border-box }
-body { margin:0 auto; max-width:1110px; padding:0 clamp(16px,4vw,40px); background:#141416; color:var(--ink); font:16px/1.6 system-ui,sans-serif }
+body { --stock:#eeede7; --carbon:#19191b; --signal:#e43e23; margin:0 auto; max-width:1260px; padding:0 clamp(16px,4vw,40px); background:#141416; color:var(--ink); font:16px/1.6 system-ui,sans-serif }
 [hidden] { display:none !important }
 header, footer, nav, .brand, .actions { display:flex; align-items:center; flex-wrap:wrap; gap:1.25rem }
 header, footer { justify-content:space-between; padding:1.4rem 0; font-size:.92rem }
-header { border-bottom:1px solid var(--edge) }
+header,.hero { background:var(--stock); color:var(--carbon); box-shadow:0 0 0 100vmax var(--stock); clip-path:inset(0 -100vmax) }
+header { border-bottom:1px solid #c7c6c0; padding-block:1.1rem; font-weight:550 }
+header img { border:1px solid #b9b9b3; border-radius:10px }
+header a:hover,header [aria-current],.hero a:hover { color:#b32c15 }
+header [aria-current] { text-decoration:underline; text-decoration-thickness:2px }
+header :focus-visible,.hero :focus-visible { outline-color:var(--carbon) }
 footer { margin-top:4rem; border-top:1px solid var(--edge); color:var(--muted) }
 .brand { font-size:1rem; font-weight:650; gap:10px }
 a { color:inherit; text-underline-offset:.24em }
@@ -19,29 +24,29 @@ button:hover { background:#414147 }
 section, article :is(h2,h3) { scroll-margin-top:1.5rem }
 section { margin-top:3.4rem }
 h1,h2,h3 { line-height:1.14; text-wrap:balance; margin:0 0 .75rem; letter-spacing:-.035em }
-.hero h1 { font-size:clamp(2.6rem,6vw,4.65rem); letter-spacing:-.06em }
-.hero h1 span { color:var(--muted) }
 h2 { font-size:clamp(1.7rem,4vw,2.2rem) }
 p, li { max-width:72ch; color:#d0d0d5; overflow-wrap:anywhere }
 section p { margin:.6rem 0 1.25rem; color:var(--muted) }
-.hero p { max-width:60ch; font-size:1.13rem; margin-bottom:1.6rem }
 .actions { font-size:.94rem }
 small, .note { display:block; color:var(--muted); font-size:.875rem }
 pre, code { font: .9rem/1.6 ui-monospace,monospace; background:var(--panel); border-radius:5px }
 code { padding:.08em .28em }
 pre { position:relative; padding:1rem; overflow:auto; border-radius:10px }
 pre code { padding:0; background:none }
-.hero pre { width:fit-content; max-width:100%; margin:1.15rem 0 .55rem; overflow-wrap:anywhere; white-space:pre-wrap }
 .copy { margin-left:1rem; padding:.25rem .6rem; font:500 .8rem system-ui }
 .links { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; margin-top:1.7rem }
 .links a { padding:1rem 0; border-top:1px solid var(--edge); color:var(--muted) }
 .links strong { display:block; margin-bottom:.3rem; color:var(--ink) }
 .links a:hover strong { color:var(--red) }
 video { display:block; width:100%; aspect-ratio:940/694; margin:1.5rem 0 1rem; border-radius:1rem; border:1px solid var(--edge) }
-.guide { display:grid; grid-template-columns:200px minmax(0,1fr); gap:3rem; margin-top:3rem }
-aside nav { position:sticky; top:2rem; display:grid; gap:.8rem; font-size:.9rem; color:var(--muted) }
+.guide { display:grid; grid-template-columns:210px minmax(0,1fr); gap:clamp(2rem,5vw,5rem); margin:clamp(2rem,5vw,5rem) auto 0; max-width:1100px }
+.guide article { min-width:0; overflow-wrap:anywhere }
+.guide article::before,aside strong { font:500 .78rem/1.45 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em }
+.guide article::before { content:'●  /  Field guide'; color:var(--red); display:block; margin-bottom:1.1rem }
+.guide article h2 { padding-top:1.5rem; border-top:1px solid var(--edge) }
+aside nav { position:sticky; top:2rem; max-height:calc(100vh - 4rem); overflow:auto; padding:5px; display:grid; gap:.8rem; font-size:.9rem; color:var(--muted) }
 aside strong { color:var(--ink) }
-article h1, article h1 code { font:700 clamp(2rem,4vw,3rem)/1.1 system-ui; letter-spacing:-.05em; background:none; padding:0 }
+article h1, article h1 code { font:550 clamp(2rem,4.5vw,3.6rem)/1.08 system-ui; letter-spacing:-.06em; background:none; padding:0 }
 article h2 { font-size:1.65rem; margin-top:2.7rem }
 article h3 { margin-top:1.8rem; letter-spacing:-.015em }
 article h1 + p { font-size:.9rem }
@@ -57,11 +62,15 @@ tbody tr:hover { background:var(--panel) }
 #find { width:100%; border:1px solid #55555b; padding:.7rem 1rem; background:var(--panel); border-radius:10px; cursor:text }
 @media(max-width:840px){
   .guide { grid-template-columns:minmax(0,1fr); gap:1.5rem; margin-top:1.6rem }
-  aside nav { position:static; display:flex; gap:.6rem 1rem }
+  aside nav { position:static; display:flex; gap:.6rem 1rem; max-height:none }
   aside strong { width:100% }
   .links { grid-template-columns:1fr; gap:0 }
   header, nav, .actions { gap:.8rem; font-size:.87rem }
   section { margin-top:2.2rem }
   .copy { display:block; margin:.65rem 0 0 }
   .table td:first-child, .table th:first-child { position:sticky; left:0; background:#26262b; max-width:40vw; overflow-wrap:anywhere }
+}
+@media(max-width:740px){
+  header { gap:.65rem; padding-block:.85rem }
+  header nav { width:100%; justify-content:space-between; gap:.4rem; font-size:.8rem }
 }
