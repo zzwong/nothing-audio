@@ -151,22 +151,18 @@ main > #demo { max-width:940px }
 #parameters input { width:100%; margin:0 }
 #console #editor .primary { background:var(--red); color:#171719; padding:11px 18px }
 
-/* Silent playback preview */
+/* Browser audio with simulated desktop routing */
 .dock { grid-column:1/-1; background:#202023; display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:15px; position:relative }
 .dock img { width:52px; height:52px }
 .metadata { width:183px; font-size:15px }
 .metadata small { font-size:13px; margin-top:4px }
-.transport,.routes,.timeline { display:flex; align-items:center; gap:8px }
+.routes { display:flex; align-items:center; gap:8px }
+.dock audio { min-width:0; width:100%; flex:1; color-scheme:dark; height:44px }
+.dock audio::-webkit-media-controls-panel { background:#303034 }
+.dock img { border-radius:5px }
 #console .dock button { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; padding:0 }
 #console .routes button { border-radius:9px }
 .dock .glyph { width:19px; height:19px; stroke-width:2.1 }
-.transport .glyph { fill:currentColor }
-#console #play { color:#171719; background:var(--ink) }
-#play .glyph { stroke-width:3 }
-.timeline { flex:1; min-width:0; color:#bbbbc1; font:12px ui-monospace,monospace }
-.timeline input { appearance:none; flex:1; min-width:0; width:100%; height:24px; margin:0; background:linear-gradient(to right,var(--red) var(--progress),#3b3b3e 0) center/100% 4px no-repeat }
-.timeline input::-webkit-slider-thumb { appearance:none; height:11px; width:11px; background:white; border-radius:50% }
-.timeline input::-moz-range-thumb { height:11px; width:11px; background:white; border:none; border-radius:50% }
 #console .dock .outside { position:fixed; inset:0; width:100%; height:100%; border-radius:0; background:transparent; z-index:2 }
 .popup { position:absolute; right:0; bottom:calc(100% + 5px); width:min(340px,100%); padding:9px; background:#26262b; border:1px solid #49494e; border-radius:13px; box-shadow:0 6px 20px #0005; z-index:3 }
 .popup small { padding:4px 10px 8px }
@@ -181,8 +177,7 @@ main > #demo { max-width:940px }
   #level { width:140px }
   .metadata { width:auto; flex:1 }
   .dock { flex-wrap:wrap }
-  .timeline { order:4; flex-basis:70% }
-  .routes { order:5 }
+  .dock audio { order:4; flex-basis:100% }
 }
 @media(max-width:800px){
   #console { grid-template-columns:1fr; padding:10px; gap:14px }
@@ -214,7 +209,6 @@ main > #demo { max-width:940px }
 }
 @media(max-width:420px){
   .dock img,.device-footer { display:none }
-  .timeline { flex-basis:58% }
   #console #modes button { font-size:11px }
   #console #tuning button { flex-basis:40%; min-height:60px }
   #console .toggles button { gap:8px }

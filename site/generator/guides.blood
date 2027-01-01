@@ -54,7 +54,7 @@ priv fn devices(mut v: web.View<()>, source: str, wasm: str) {
     let rest = intro.after.split_once("## Reading the tables") ?? return
     let tables = rest.before.split_once("## CMF\n") ?? return
     v.html(web.Html.trusted(article(intro.before)))
-    v.p { v => v.text("Select a model to explore its illustration and try its controls in a silent demo. Colors are illustrative, not detected from your device.") }
+    v.p { v => v.text("Select a model to explore its illustration and try its controls in the browser. Colors are illustrative, not detected from your device.") }
     v.mount(preview.catalog(tables.before, tables.after), src: wasm, boot: .Visible)
     v.html(web.Html.trusted(article("## Reading the tables${rest.after}")))
 }

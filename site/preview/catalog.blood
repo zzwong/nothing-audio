@@ -29,10 +29,6 @@ priv fn filter(mut s: Catalog, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     }
 }
 
-priv fn catalog_listen(s: Catalog, mut subs: web.Subs<Msg>) {
-    if s.demo.viewing && s.demo.trying { listen(s.demo, mut subs) }
-}
-
 // Hardware revisions share an image, but not necessarily all controls. In
 // particular a B195 search must not open the read-only B172 profile.
 priv fn matched_model(ids: str, terms: Vec<str>) -> str {
@@ -101,5 +97,5 @@ priv fn catalog_draw(s: Catalog, mut v: web.View<Msg>) {
 }
 
 pub fn catalog(nothing: str, cmf: str) -> web.App<Catalog, Msg, Tables> {
-    web.App.from("catalog", catalog_init, catalog_draw, filter).listen(catalog_listen).with(Tables { nothing: nothing.clone(), cmf: cmf.clone() })
+    web.App.from("catalog", catalog_init, catalog_draw, filter).with(Tables { nothing: nothing.clone(), cmf: cmf.clone() })
 }

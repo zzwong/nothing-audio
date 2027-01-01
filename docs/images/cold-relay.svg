@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="grille" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.5" fill="#222223"/>
+    </pattern>
+    <pattern id="slots" width="15" height="150" patternUnits="userSpaceOnUse">
+      <path d="M3 0v150" stroke="#161619" stroke-width="6"/>
+    </pattern>
+  </defs>
+  <rect width="240" height="240" fill="#e8e7de"/>
+  <rect width="240" height="240" fill="url(#grille)"/>
+  <path d="M0 113 240 10v114L0 227Z" fill="#fa4326"/>
+  <g transform="rotate(24 120 120)">
+    <rect x="54" y="21" width="132" height="198" rx="64" fill="#18181b"/>
+    <rect x="64" y="31" width="112" height="178" rx="55" fill="#efeee6"/>
+    <rect x="64" y="31" width="112" height="178" rx="55" fill="url(#slots)"/>
+    <circle cx="120" cy="148" r="42" fill="#111114"/>
+    <circle cx="120" cy="148" r="28" fill="#ff472c"/>
+    <circle cx="120" cy="148" r="9" fill="#19191b"/>
+  </g>
+</svg>

@@ -49,7 +49,7 @@ priv fn ticks(mut v: web.View<Msg>, level: i32) {
 
 priv fn volume(mut v: web.View<Msg>, s: State) {
     v.div(class: "dial-panel") { v =>
-        v.cls_text("span", "volume-label", if s.muted { "Volume / Muted" } else { "Volume" })
+        v.cls_text("span", "volume-label", if s.muted { "Muted (simulated)" } else { "Volume (simulated)" })
         v.div(class: "dial-row") { v =>
             v.button("less", "−", .Adjust(.Volume, s.volume-visuals.VOLUME_STEP), label: "Decrease volume")
             v.div(key: "dial", id: "level", class: if s.muted { "muted" } else { "" }, title: "Drag up or down") { v =>
@@ -63,7 +63,7 @@ priv fn volume(mut v: web.View<Msg>, s: State) {
             v.button("more", "+", .Adjust(.Volume, s.volume+visuals.VOLUME_STEP), label: "Increase volume")
         }
         v.el("button", id: "mute", key: "mute") { v =>
-            v.on_click(.Mute); v.text(if s.muted { "Unmute" } else { "Mute" })
+            v.on_click(.Mute); v.text(if s.muted { "Undo mute" } else { "Test mute" })
         }
     }
 }

@@ -56,15 +56,11 @@ test "mode graphics track capabilities and the dial changes in two percent steps
     assert demo.render_html().split("class=\"wave\"").len() == 5
 }
 
-test "silent dock transport and routing operate only on the preview" {
+test "the browser owns opt-in playback and the demo only simulates routing" {
     let demo = web.TestApp.new(app(), Props {})?
-    assert demo.click("dock/play")
-    demo.send(.Playback(.Tick))
-    assert demo.state().player.position == 50
-    assert demo.click("dock/play")
-    assert demo.input("dock/seek", "212")
-    demo.send(.Playback(.Tick))
-    assert demo.state().player.second && demo.state().player.position == 0
+    let html = demo.render_html()
+    assert html.contains("<audio") && html.contains("audio/cold-relay.mp3")
+    assert html.contains("preload=\"none\"") && html.contains("controls") && !html.contains("autoplay")
     assert demo.click("dock/output")
     assert demo.click("dock/Laptop speakers")
     assert demo.state().player.speakers && demo.state().player.menu is .None

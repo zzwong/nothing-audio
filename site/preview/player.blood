@@ -1,11 +1,8 @@
 namespace preview
 
-// Display state only: the browser demo never opens a player or audio device.
+// Playback belongs to the browser. Only the Linux routing menus are simulated.
 @derive(Copy)
 priv struct Player {
-    playing: bool = true
-    second: bool = false
-    position: i32 = 50
     speakers: bool = false
     automatic: bool = true
     menu: Option<Menu> = .None
@@ -13,19 +10,10 @@ priv struct Player {
 @derive(Copy, Eq)
 priv enum Menu { Source, Output }
 @derive(Copy)
-priv enum Transport { Tick, Skip, Toggle, Seek(i32), Open(Menu), Choose(bool), Dismiss }
-
-priv fn duration(p: Player) -> i32 { if p.second { 232 } else { 213 } }
+priv enum Transport { Open(Menu), Choose(bool), Dismiss }
 
 priv fn playback(mut p: Player, event: Transport) {
     match event {
-        .Tick => if p.playing {
-            p.position += 1
-            if p.position >= duration(p) { p.second = !p.second; p.position = 0 }
-        }
-        .Skip => { p.second = !p.second; p.position = 0 }
-        .Toggle => p.playing = !p.playing
-        .Seek(n) => p.position = clamp(n, 0, duration(p))
         .Open(menu) => p.menu = if p.menu == .Some(menu) { .None } else { .Some(menu) }
         .Choose(first) => {
             if p.menu == .Some(.Source) { p.automatic = first }
@@ -53,43 +41,33 @@ priv fn menu_item(mut v: web.View<Msg>, name: str, first: bool, selected: bool) 
 
 priv fn player(s: State, mut v: web.View<Msg>) {
     let p = s.player
-    let end = duration(p)
     v.div(key: "dock", class: "dock") { v =>
         v.on(web.KEY_DOWN) { e => if e.key == "Escape" { .Some(.Playback(.Dismiss)) } else { .None } }
-        v.el("img", decorative: true) { v => v.attr("src", "images/album.png"); v.attr("alt", "") }
+        v.el("img", decorative: true) { v => v.attr("src", "images/cold-relay.svg"); v.attr("alt", "") }
         v.div(class: "metadata") { v =>
-            v.tag("strong") { v => v.text(if p.second { "Lovefield" } else { "Do It" }) }
-            v.tag("small") { v => v.text("underscores  ·  Spotify") }
+            v.tag("strong") { v => v.text("Cold Relay") }
+            v.tag("small") { v => v.text("Original track · 1:36") }
         }
-        v.div(class: "transport") { v =>
-            player_button(mut v, "previous", "Previous track", "M6 5v14M18 5L8 12l10 7z", .Skip)
-            if p.playing { player_button(mut v, "play", "Pause preview", "M8 5v14M16 5v14", .Toggle) }
-            else { player_button(mut v, "play", "Play preview", "M7 5l11 7-11 7z", .Toggle) }
-            player_button(mut v, "next", "Next track", "M18 5v14M6 5l10 7-10 7z", .Skip)
-        }
-        v.div(class: "timeline") { v =>
-            v.text(visuals.clock_text(p.position))
-            v.el("input", key: "seek", label: "Seek") { v =>
-                v.attr("type", "range"); v.attr("min", "0"); v.attr("max", "$end")
-                v.attr("style", "--progress:${p.position*100/end}%")
-                v.value("${p.position}")
-                v.on(web.INPUT) { e => .Some(.Playback(.Seek(std.num.parse_i32(e.value) ?? 0))) }
-            }
-            v.text(visuals.clock_text(end))
+        // Keep the same element through UI edits so the browser retains its
+        // position, volume, buffered data and keyboard focus.
+        v.el("audio", key: "track", label: "Play Cold Relay") { v =>
+            v.attr("controls", ""); v.attr("preload", "none")
+            v.attr("src", "audio/cold-relay.mp3")
+            v.link("audio/cold-relay.mp3") { v => v.text("Listen to Cold Relay (MP3)") }
         }
         v.div(class: "routes") { v =>
-            player_button(mut v, "source", "Playback source", "M9 17V6l11-2v11M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0", .Open(.Source))
-            player_button(mut v, "output", "System output", "M2 9h4l5-5v16l-5-5H2zM15 8q4 4 0 8M18 5q7 7 0 14", .Open(.Output))
+            player_button(mut v, "source", "Simulated playback source", "M9 17V6l11-2v11M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0", .Open(.Source))
+            player_button(mut v, "output", "Simulated system output", "M2 9h4l5-5v16l-5-5H2zM15 8q4 4 0 8M18 5q7 7 0 14", .Open(.Output))
         }
         if p.menu is .Some(menu) {
             v.el("button", key: "outside", class: "outside", label: "Close menu") { v => v.on_click(.Playback(.Dismiss)) }
             v.div(class: "popup") { v =>
                 if menu == .Source {
-                    v.tag("small") { v => v.text("Playback source") }
+                    v.tag("small") { v => v.text("Playback source (simulated)") }
                     menu_item(mut v, "Automatic", true, p.automatic)
-                    menu_item(mut v, if p.second { "Spotify  ·  Lovefield" } else { "Spotify  ·  Do It" }, false, !p.automatic)
+                    menu_item(mut v, "Browser", false, !p.automatic)
                 } else {
-                    v.tag("small") { v => v.text("System output") }
+                    v.tag("small") { v => v.text("System output (simulated)") }
                     menu_item(mut v, "Headphones", true, !p.speakers)
                     menu_item(mut v, "Laptop speakers", false, p.speakers)
                 }

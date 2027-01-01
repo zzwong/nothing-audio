@@ -148,11 +148,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     }
 }
 
-priv fn listen(s: State, mut subs: web.Subs<Msg>) {
-    if s.player.playing { subs.every("position", std.time.seconds(1), .Playback(.Tick)) }
-}
-
-pub fn app() -> web.App<State, Msg, Props> { web.App.from("headphones", init, draw, on).listen(listen) }
+pub fn app() -> web.App<State, Msg, Props> { web.App.from("headphones", init, draw, on) }
 
 priv fn register(mut mounts: web.Mounts) {
     mounts.mount_prod(app())
