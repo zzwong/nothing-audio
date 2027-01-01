@@ -1,58 +1,163 @@
-#console { display:grid; grid-template-columns:minmax(235px,28%) 1fr; gap:clamp(18px,3vw,34px); border:1px solid var(--edge); border-radius:22px; padding:18px; background:#19191c; font-size:14px }
-#console button { font-weight:550; line-height:1.25 }
+#console {
+  --paper:#e7e6df; --sub:#aaaab1; --surface:#222225;
+  display:grid; grid-template-columns:278px minmax(0,1fr); gap:20px 28px;
+  max-width:940px; padding:16px 22px; margin:auto; font-size:14px; line-height:1.25;
+  background:#141416; color:var(--ink); border-radius:20px; box-shadow:0 0 0 1px var(--edge);
+}
+#console button { font-weight:500; font-size:13px; line-height:1.25; padding:7px 12px; background:#29292d }
+#console button:hover { background:#39393d }
 #console input { accent-color:var(--red) }
-.device { display:flex; align-items:center; flex-direction:column; justify-content:space-between; gap:9px; background:#e7e6df; color:#202023; border-radius:15px; padding:22px 12px; color-scheme:light }
-.device label { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.08em }
-.device select { color:inherit; font-weight:650; font-size:1.06rem; background:#d8d7d1; padding:.45rem; max-width:100% }
+#console svg { pointer-events:none }
+.glyph,.wave { display:block; fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round }
+.glyph { width:23px; height:23px; stroke-width:1.7 }
+.row { display:flex; justify-content:space-between; align-items:center; gap:6px }
+
+/* Equipment panel */
+.device { display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:var(--paper); color:#1a1a1d; border-radius:18px; padding:20px; min-height:562px; color-scheme:light }
 .device :focus-visible { outline-color:#222 }
+.connection,.battery,.device-footer { width:100%; font-size:12px; color:#454548 }
+.connection,.volume-label { font:12px ui-monospace,monospace; text-transform:uppercase }
+.connection span::before { content:''; display:inline-block; margin-right:7px; width:8px; height:8px; border-radius:50%; background:#e53c2e }
+.device select { font-size:1.26rem; width:100%; text-align:center; font-weight:650; color:inherit; background:transparent; padding:5px 0 }
+.device select:hover { background:#d4d3cc }
 .device img { object-fit:contain; max-width:100% }
-#level { cursor:ns-resize; touch-action:none; user-select:none; width:136px; aspect-ratio:1; display:grid; place-items:center; position:relative; border-radius:50%; background:conic-gradient(from 225deg,#e3392b var(--level, 173deg), #a2a299 0 270deg,transparent 0) }
-#level::before { position:absolute; content:''; inset:4px; background:#e7e6df; border-radius:inherit }
-#level output { position:relative; display:grid; place-items:center; border-radius:inherit; background:#29292d; box-shadow:0 2px 2px #0004, inset 0 0 0 5px #101013; width:81%; height:81%; color:white; font-size:1.25rem; font-weight:650 }
-#level.muted { filter:grayscale(1) }
-#console #volume { width:78%; accent-color:#db3526 }
-#mute { border-radius:24px; min-width:6rem }
-.settings { align-self:center; padding:8px 8px 8px 0; min-width:0 }
-.settings h3 { font-weight:600; font-size:1.1rem; margin:0; letter-spacing:0 }
-.settings p { margin:.7rem 0 }
-.row, .toggles button { display:flex; align-items:center; justify-content:space-between; gap:.4rem }
-.segments { margin-top:11px; display:flex; flex-wrap:wrap; gap:5px }
-.segments button { flex:1 0 auto; padding:.6rem .75rem; font-size:.86rem; border:1px solid transparent; color:#cfcfd5; background:#26262b }
-.segments button:hover { background:#37373c }
-.segments button[aria-pressed=true] { color:var(--ink); background:#44444a }
-#modes button, #tuning button { min-height:58px }
-#modes button[aria-pressed=true], #tuning button[aria-pressed=true] { color:white; background:#392423; border-color:var(--red) }
-#sound > * + * { margin-top:20px }
-.toggles { border-top:1px solid var(--edge); padding-top:10px }
-.toggles button { min-height:42px; width:100%; background:none; padding:0 }
-.toggles button:hover { color:#ff9387 }
-.toggles button::after { content:''; width:42px; height:24px; border-radius:20px; background:radial-gradient(circle at 12px 12px,white 8px,transparent 8.5px),#44444a }
+.battery { padding-block:6px 10px; border-bottom:1px solid #c8c7c1; font-size:13px }
+.battery span { flex:1; height:12px; mask:repeating-linear-gradient(90deg,#000 0 3.5px,transparent 3.5px 5%); background:linear-gradient(90deg,#27272a 74%,#c5c4be 74%) }
+.device-footer { border-top:1px solid #c8c7c1; padding-top:9px }
+#console .device button { background:#d4d3cc; border-radius:18px; color:#202024 }
+#console .device button:hover { background:#bdbcb4; color:#101012 }
+.dial-panel { text-align:center; width:100% }
+.volume-label { color:#464649 }
+.dial-row { display:flex; justify-content:space-between; align-items:center; margin:8px 0 }
+#console .dial-row button { width:32px; height:30px; padding:0; font-size:15px }
+#console #mute { min-width:76px }
+#console .dial-row:has(.muted) + #mute { background:#222226; color:var(--ink) }
+#level { --accent:#e33c2b; width:158px; aspect-ratio:1; cursor:ns-resize; touch-action:none; user-select:none; display:grid; place-items:center; position:relative; border-radius:50% }
+#level.muted { --accent:#777; color:var(--sub) }
+#level svg { position:absolute; inset:0; width:100%; height:100%; stroke:var(--accent); stroke-linecap:round; stroke-width:1.4; fill:none }
+#level::after { content:''; position:absolute; inset:10%; border-radius:50%; background:conic-gradient(from 225deg,var(--accent) var(--level),#c6c5bd 0 270deg,transparent 0); mask:radial-gradient(transparent 67.5%,#000 68%) }
+#level output { position:relative; display:grid; place-items:center; border-radius:50%; width:72%; height:72%; color:var(--ink); font-size:20px; font-weight:650; box-shadow:0 3px 0 #bdbdb8,inset 0 0 0 2px #101013; background:radial-gradient(#29292d 61%,transparent 62%),repeating-conic-gradient(#46464a 0 1deg,#101013 1deg 4deg) }
+#level output::before { content:''; position:absolute; left:calc(50% - 1.5px); top:6%; height:12%; border-radius:2px; width:3px; background:var(--accent); transform-origin:50% 367%; transform:rotate(calc(var(--level) - 135deg)) }
+#level.muted output { color:#b5b5ba }
+#volume { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none }
+#level:focus-within { outline:2px solid #222; outline-offset:2px }
+
+/* Mode illustrations and controls */
+.settings { min-width:0 }
+.settings h3 { font-size:18px; line-height:1.3; font-weight:600; margin:0; letter-spacing:0 }
+.settings p { margin:.8rem 0; font-size:13px }
+.segments { margin-top:11px; display:flex; gap:3px; padding:3px; border-radius:10px; background:var(--surface) }
+#console .segments button { flex:1 1 0; padding:7px 3px; border-radius:7px; border:0; color:#b7b7bf; background:transparent }
+#console .segments button:hover { background:#333338 }
+#console .segments button[aria-pressed=true] { color:var(--ink); background:#48484d }
+#console #modes,#console #tuning { background:none; gap:8px; padding:0 }
+#console #sound .strength button { padding-inline:0 }
+#console :is(#modes,#tuning) button { display:grid; justify-items:center; align-content:center; gap:7px; border:1.5px solid #303034; border-radius:11px; background:var(--surface); min-height:70px }
+#console :is(#modes,#tuning) button:hover { background:#2f2f34 }
+#console :is(#modes,#tuning) button[aria-pressed=true] { color:white; background:#392423; border-color:var(--red); box-shadow:inset 0 0 0 .5px var(--red) }
+.wave { color:#bcbcc3; width:70px; height:26px; stroke-width:24 }
+[aria-pressed=true] .wave { color:var(--red) }
+.strength { margin-left:65px; position:relative }
+.strength::before { content:'Strength'; position:absolute; right:calc(100% + 12px); top:10px; font-size:13px; color:var(--sub) }
+.mode-note { color:var(--sub); margin-top:11px; line-height:36px }
+#sound > * + * { margin-top:19px }
+#sound > .row + #tuning { margin-top:9px }
+#tuning { align-items:center; justify-content:space-between; flex-wrap:wrap }
+#console #tuning button:not(:has(.wave)) { min-height:36px; flex-basis:28% }
+.toggles { border-top:1px solid #353538; padding-top:10px }
+#console .toggles button { display:flex; align-items:center; gap:14px; min-height:52px; width:100%; background:none; padding:0; text-align:left; font-size:14px }
+#console .toggles button:hover { color:#ff9387 }
+.toggles .glyph { color:#b8b8bf }
+.toggles small { margin-top:3px; color:var(--sub); font-size:13px; font-weight:400 }
+.toggles button::after { content:''; margin-left:auto; width:42px; height:24px; border-radius:20px; background:radial-gradient(circle at 12px 12px,white 8px,transparent 8.5px),#44444a }
 .toggles button[aria-checked=true]::after { background:radial-gradient(circle at 30px 12px,white 8px,transparent 8.5px),#e63829 }
-#tuning { align-items:center; justify-content:space-between }
-#plot { position:relative; height:246px; margin:22px 14px 20px 44px; background:linear-gradient(#38383c 1px,transparent 1px) 0 0/100% 25%, linear-gradient(90deg,#2d2d32 1px,transparent 1px) 0 0/10% 100%,#202024; border-bottom:1px solid #38383c }
+
+/* EQ */
+#plot { position:relative; height:204px; margin:28px 18px 26px 44px; background:linear-gradient(#38383c 1px,transparent 1px) 0 0/100% 25%, linear-gradient(90deg,#424247 1px,transparent 1px) 0 0/33.333% 100%, linear-gradient(90deg,#2d2d32 1px,transparent 1px) 0 0/3.333% 100%,#202024; border-bottom:1px solid #38383c }
+#bands { display:grid; grid-template-columns:repeat(8,1fr); gap:5px }
+#console #bands button { font-size:12px; padding:7px 0; background:#242427; border:1px solid transparent }
+#console #bands button:hover { background:#39393d }
+#console #bands button[aria-pressed=true] { border-color:var(--red); background:#472b28 }
+.preview-note { border-top:1px solid var(--edge); padding-top:10px }
 #plot svg { width:100%; height:100%; overflow:hidden }
 #curve { stroke:var(--red); stroke-width:2; fill:none; vector-effect:non-scaling-stroke }
 #plot span { position:absolute; right:calc(100% + 7px); font:12px ui-monospace,monospace; white-space:nowrap; color:var(--muted) }
 #plot span:first-of-type { top:-6px } #plot span:nth-of-type(2) { top:calc(50% - 6px) } #plot span:last-of-type { bottom:-6px }
-#plot button { position:absolute; background:transparent; transform:translate(-50%,-50%); padding:8px; border-radius:50%; touch-action:none; cursor:grab }
+#console #plot button { position:absolute; background:transparent; transform:translate(-50%,-50%); padding:8px; border-radius:50%; touch-action:none; cursor:grab }
 #plot button::before { display:block; content:''; border:2px solid var(--red); width:11px; height:11px; border-radius:50%; background:#17171a }
 #plot button[aria-pressed=true] { z-index:1 }
 #plot button[aria-pressed=true]::before { background:white; box-shadow:0 0 0 4px #ff68584d }
 #parameters { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:1.5rem 0 }
-#parameters label { display:grid; gap:4px; min-width:0; color:var(--muted) }
+#parameters label { display:grid; gap:6px; min-width:0; color:var(--muted); text-align:center }
 #parameters output { font:600 .95rem ui-monospace,monospace; color:white }
 #parameters input { width:100%; margin:0 }
-@media(max-width:760px){
-  #console { grid-template-columns:1fr; padding:10px; gap:8px }
-  .settings { padding:8px }
-  .device { display:grid; grid-template-columns:1fr 1fr; justify-items:center; padding:14px 10px; gap:6px }
-  .device select { grid-row:2; grid-column:1 / -1 }
-  .device label:first-child { grid-column:1 / -1 }
-  .device img { grid-row:3 / 6; height:105px }
-  #level { width:80px } #level output { font-size:.9rem }
-  #mute { grid-column:2; padding:.35rem .75rem }
+#console #editor .primary { background:var(--red); color:#171719; padding:11px 18px }
+
+/* Silent playback preview */
+.dock { grid-column:1/-1; background:#202023; display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:15px; position:relative }
+.dock img { width:52px; height:52px }
+.metadata { width:183px; font-size:15px }
+.metadata small { font-size:13px; margin-top:4px }
+.transport,.routes,.timeline { display:flex; align-items:center; gap:8px }
+#console .dock button { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; padding:0 }
+#console .routes button { border-radius:9px }
+.dock .glyph { width:19px; height:19px; stroke-width:2.1 }
+.transport .glyph { fill:currentColor }
+#console #play { color:#171719; background:var(--ink) }
+#play .glyph { stroke-width:3 }
+.timeline { flex:1; min-width:0; color:#bbbbc1; font:12px ui-monospace,monospace }
+.timeline input { appearance:none; flex:1; min-width:0; width:100%; height:24px; margin:0; background:linear-gradient(to right,var(--red) var(--progress),#3b3b3e 0) center/100% 4px no-repeat }
+.timeline input::-webkit-slider-thumb { appearance:none; height:11px; width:11px; background:white; border-radius:50% }
+.timeline input::-moz-range-thumb { height:11px; width:11px; background:white; border:none; border-radius:50% }
+#console .dock .outside { position:fixed; inset:0; width:100%; height:100%; border-radius:0; background:transparent; z-index:2 }
+.popup { position:absolute; right:0; bottom:calc(100% + 5px); width:min(340px,100%); padding:9px; background:#26262b; border:1px solid #49494e; border-radius:13px; box-shadow:0 6px 20px #0005; z-index:3 }
+.popup small { padding:4px 10px 8px }
+#console .popup button { display:flex; justify-content:space-between; padding:0 10px; width:100%; border-radius:7px }
+#console .popup button[aria-pressed=true] { background:#402a28; color:var(--red) }
+.popup button[aria-pressed=true]::after { content:'✓' }
+
+@media(max-width:960px){
+  #console { grid-template-columns:236px minmax(0,1fr); padding:14px; gap:18px }
+  .device { padding:16px 12px }
+  .device select { font-size:17px }
+  #level { width:140px }
+  .metadata { width:auto; flex:1 }
+  .dock { flex-wrap:wrap }
+  .timeline { order:4; flex-basis:70% }
+  .routes { order:5 }
+}
+@media(max-width:800px){
+  #console { grid-template-columns:1fr; padding:10px; gap:14px }
+  .settings { padding:6px }
+  .device { display:grid; grid-template-columns:minmax(0,1fr) 100px; min-height:0; gap:8px; padding:14px }
+  .device > img { display:none }
+  .device select { text-align:left; font-size:16px; padding:2px 0 }
+  .connection { font-size:10px }
+  .battery { font-size:11px; padding:0; border:0 }
+  .device-footer { border:0; padding:0 }
+  .dial-panel { grid-row:1/5; grid-column:2 }
+  .volume-label { font-size:10px }
+  .dial-row { justify-content:center; margin:2px 0 }
+  .dial-row button { display:none }
+  #level { width:86px } #level output { font-size:12px }
+  #console .device button { padding:6px 8px; font-size:12px }
   #plot { height:185px; margin-left:35px }
-  .segments button { font-size:.8rem; padding:.55rem .4rem }
-  #tuning button { flex-basis:35%; min-height:42px }
+  #bands { grid-template-columns:repeat(4,1fr) }
+  #console .segments button { font-size:12px }
+  #console #tuning button { min-width:21%; font-size:11px }
+  .wave { width:min(15vw,65px) }
+  .strength { margin-left:0 } .strength::before { display:none }
   #parameters { gap:8px; font-size:.8rem } #parameters output { font-size:.78rem }
+  .dock { gap:10px; padding:12px }
+  .dock img { width:38px; height:38px }
+  .metadata small { font-size:11px }
+  .toggles small { font-size:12px }
+  .toggles .glyph,.toggles button::after { flex-shrink:0 }
+}
+@media(max-width:420px){
+  .dock img,.device-footer { display:none }
+  .timeline { flex-basis:58% }
+  #console #modes button { font-size:11px }
+  #console #tuning button { flex-basis:40%; min-height:60px }
+  #console .toggles button { gap:8px }
 }

@@ -30,6 +30,34 @@ test "EQ clamps edits and applies only to the preview" {
     assert demo.state().draft[1].hz == 101 && demo.state().draft[1].half_db == -1
 }
 
+test "mode graphics track capabilities and the dial changes in two percent steps" {
+    let demo = web.TestApp.new(app(), Props {})?
+    let html = demo.render_html()
+    assert html.split("class=\"wave\"").len() == 8
+    assert html.contains("--level:172.8deg")
+    assert demo.click("less")
+    assert demo.state().volume == 62
+    assert demo.click("more")
+    assert demo.state().volume == 64
+    demo.send(.Model("B174"))
+    assert demo.render_html().split("class=\"wave\"").len() == 5
+}
+
+test "silent dock transport and routing operate only on the preview" {
+    let demo = web.TestApp.new(app(), Props {})?
+    assert demo.click("dock/play")
+    demo.send(.Playback(.Tick))
+    assert demo.state().player.position == 50
+    assert demo.click("dock/play")
+    assert demo.input("dock/seek", "212")
+    demo.send(.Playback(.Tick))
+    assert demo.state().player.second && demo.state().player.position == 0
+    assert demo.click("dock/output")
+    assert demo.click("dock/Laptop speakers")
+    assert demo.state().player.speakers && demo.state().player.menu is .None
+    assert demo.state().volume == 64
+}
+
 test "device search accepts model names and alternate IDs" {
     let data = Tables { cmf: "| Model | ID | ANC | EQ | Spatial | Wear | Dual |\n| Buds Pro 2 | B172, B187, B195 | Full | Listening | Fixed | Yes | Yes |" }
     let demo = web.TestApp.new(catalog("", ""), data)?

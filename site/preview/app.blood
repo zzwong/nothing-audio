@@ -8,6 +8,7 @@ pub struct State {
     pub model: str
     pub volume: i32 = 64
     pub muted: bool = false
+    player: Player = Player {}
     pub strength: headset.Anc = .High
     pub draft: Vec<headset.Band> = []
     pub selected: u64 = 4
@@ -19,7 +20,7 @@ priv enum Drag { Dial(i32, f32, i32), Band(i32, u64) }
 @derive(Copy)
 pub enum Parameter { Hz, Gain, Quality, Volume }
 pub enum Msg {
-    Model(str), Setting(headset.Action), Mute, Edit, Cancel, Apply, Flat,
+    Model(str), Setting(headset.Action), Mute, Edit, Cancel, Apply, Flat, Playback(Transport),
     Select(u64), Adjust(Parameter, i32), Nudge(u64, i32, i32),
     Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), Move(web.PointerEvent), Release(i32)
 }
@@ -77,6 +78,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         .Model(id) => s = init(Props { model: move id })
         .Setting(a) => change(mut s, a)
         .Mute => s.muted = !s.muted
+        .Playback(event) => playback(mut s.player, event)
         .Edit => if headset.available(.Apply, s.device) {
             s.draft = s.device.bands.clone()
             cmds.focus_target(.Select("#point-${s.selected}"), prevent_scroll: true)
@@ -122,7 +124,11 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     }
 }
 
-pub fn app() -> web.App<State, Msg, Props> { web.App.from("headphones", init, draw, on) }
+priv fn listen(s: State, mut subs: web.Subs<Msg>) {
+    if s.player.playing { subs.every("position", std.time.seconds(1), .Playback(.Tick)) }
+}
+
+pub fn app() -> web.App<State, Msg, Props> { web.App.from("headphones", init, draw, on).listen(listen) }
 
 priv fn register(mut mounts: web.Mounts) {
     mounts.mount_prod(app())

@@ -53,6 +53,7 @@ priv fn point(mut v: web.View<Msg>, b: headset.Band, i: u64, selected: bool) {
 
 priv fn editor(s: State, mut v: web.View<Msg>) {
     let b = s.draft[s.selected]
+    let cursor = std.f64.ln(b.hz.to_f64()/20.0)*600.0/std.f64.ln(1000.0)
     v.div(key: "editor", id: "editor") { v =>
         v.on(web.KEY_DOWN) { e => if e.key == "Escape" { .Some(.Cancel) } else { .None } }
         v.div(class: "row") { v =>
@@ -64,10 +65,35 @@ priv fn editor(s: State, mut v: web.View<Msg>) {
             drag_handlers(mut v)
             v.el("svg", decorative: true) { v =>
                 v.attr("viewBox", "0 0 600 240"); v.attr("preserveAspectRatio", "none")
-                v.el("path", id: "curve") { v => v.attr("d", path(s.draft)) }
+                let line = path(s.draft)
+                v.el("defs") { v =>
+                    v.el("linearGradient", id: "gain-fill") { v =>
+                        v.attr("gradientUnits", "userSpaceOnUse"); v.attr("x2", "0"); v.attr("y2", "240")
+                        for offset in ["0%", "50%", "100%"] {
+                            v.el("stop") { v =>
+                                v.attr("offset", offset); v.attr("stop-color", "#ff6858")
+                                v.attr("stop-opacity", if offset == "50%" { "0.08" } else { "0.9" })
+                            }
+                        }
+                    }
+                }
+                v.el("path") { v => v.attr("d", "${line}L600 120H0Z"); v.attr("fill", "url(#gain-fill)") }
+                v.el("path") { v => v.attr("d", "M$cursor 0V240"); v.attr("stroke", "#96534c") }
+                v.el("path", id: "curve") { v => v.attr("d", line) }
             }
             for mark in ["+6", "0 dB", "−6"] { v.tag("span") { v => v.text(mark) } }
             for i in 0..8 { point(mut v, s.draft[i], i, s.selected == i) }
+        }
+        v.div(id: "bands", role: "group", label: "Select frequency band") { v =>
+            for i in 0..8 {
+                let hz = s.draft[i].hz
+                let key = "frequency-$i"
+                v.el("button", key: key) { v =>
+                    v.attr("aria-pressed", if s.selected == i { "true" } else { "false" })
+                    v.on_click(.Select(i))
+                    v.text(if hz%1000 == 0 { "${hz/1000}k" } else if hz%100 == 0 && hz > 1000 { "${hz.to_f64()/1000.0}k" } else { "$hz" })
+                }
+            }
         }
         v.div(id: "parameters") { v =>
             let hz = "${b.hz} Hz"
@@ -86,6 +112,7 @@ priv fn editor(s: State, mut v: web.View<Msg>) {
                 slider(mut v, "quality", "Q", .Quality, b.q10, 1, 100, q)
             }
         }
+        v.p(class: "preview-note") { v => v.text("Preview only. Applying a curve changes the demo, not your headphones.") }
         v.div(class: "row") { v =>
             v.button("cancel", "Cancel", .Cancel)
             v.button("apply", "Apply to demo", .Apply, class: "primary")
