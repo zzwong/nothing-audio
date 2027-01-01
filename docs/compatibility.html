@@ -89,7 +89,19 @@
 <li>The volume dial and mute button address the Bluetooth sink, not the displayed player or system default. The codec label reports what PipeWire negotiated. The app does not alter your codec preference.</li>
 </ul>
 <h2 id="omarchy">Omarchy</h2>
-<p>The optional <a href="https://github.com/zzwong/nothing-audio/tree/main/omarchy">Quickshell widget</a> shows the aggregate BlueZ battery level. It needs <code>nothing-audio</code> on your bar’s <code>PATH</code>. From the checkout, run <code>omarchy plugin validate ./omarchy</code> and review the plugin before enabling it. Left-click opens the desktop and right-click refreshes the reading. The widget is experimental and is not enabled by the installer.</p>
+<p>The optional <a href="https://github.com/zzwong/nothing-audio/tree/main/omarchy">battery widget</a> needs Omarchy’s Quickshell bar and <code>nothing-audio</code> on the shell’s <code>PATH</code>. It’s experimental. The manifest passes validation, but we haven’t tested the widget in a live shell.</p>
+<p><a href="build.html#quick-install">Install the app</a> first. If you don’t already have the source, run <code>git clone https://github.com/zzwong/nothing-audio.git</code> and <code>cd nothing-audio</code>. From the repository root, check the CLI and validate the plugin:</p>
+<pre><code class="language-sh">nothing-audio battery --json
+omarchy plugin validate ./omarchy</code></pre>
+<p>Review <a href="https://github.com/zzwong/nothing-audio/blob/main/omarchy/BarWidget.qml">BarWidget.qml</a> and <a href="https://github.com/zzwong/nothing-audio/blob/main/omarchy/manifest.json">manifest.json</a> before enabling the widget. Plugins run inside your shell. These commands copy just the widget into a new directory and place it on the right side of the bar:</p>
+<pre><code class="language-sh">id=io.github.zzwong.nothing-audio
+plugins=&quot;$HOME/.config/omarchy/plugins&quot;
+mkdir -p &quot;$plugins&quot; &amp;&amp;
+  mkdir &quot;$plugins/$id&quot; &amp;&amp;
+  cp omarchy/BarWidget.qml omarchy/manifest.json &quot;$plugins/$id/&quot; &amp;&amp;
+  omarchy-shell shell rescanPlugins &amp;&amp;
+  omarchy plugin enable &quot;$id&quot; --section right</code></pre>
+<p>Click the battery level to open the app or right-click to refresh. If the directory already exists, the commands stop without overwriting it. To remove the widget, run <code>omarchy plugin remove io.github.zzwong.nothing-audio</code>. Removing the desktop app does not remove the widget.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="the-window-says-the-headphones-are-disconnected">The window says the headphones are disconnected</h3>
 <p>Connect one of the <a href="device-research.html">listed devices</a> in system Bluetooth settings. If shown, <strong>Bluetooth settings</strong> opens GNOME’s Bluetooth panel. Select <strong>Check again</strong>, or wait for the next connection check. The window checks BlueZ about every 15 seconds. If two matching units are connected, disconnect one.</p>

@@ -4,7 +4,7 @@
 <h2 id="quick-install">Quick install</h2>
 <p>Run this in a terminal as your desktop user. It checks the archive’s SHA-256, installs to <code>~/.local</code> and adds Nothing Audio to your app launcher. To update, close the app and run it again.</p>
 <pre><code class="language-sh">curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash</code></pre>
-<p>Pair one supported device in Bluetooth settings, launch Nothing Audio and select <strong>Check again</strong> if needed. Try <code>nothing-audio status</code> to read your settings in the terminal.</p>
+<p>Pair one supported device in Bluetooth settings, launch Nothing Audio and select <strong>Check again</strong> if needed. Try <code>nothing-audio status</code> to read your settings in the terminal. If you use Omarchy, you can <a href="compatibility.html#omarchy">add a battery widget to the bar</a>.</p>
 <h2 id="prebuilt-release">Prebuilt release</h2>
 <p>The <a href="https://github.com/zzwong/nothing-audio/releases/latest">Linux x86-64 download</a> requires glibc 2.38 or newer, libsystemd, Wayland client, xkbcommon, XCB and XCB RandR, HarfBuzz, FreeType and Fontconfig. The desktop needs Vulkan and a Wayland or X11 session. Use BlueZ for Bluetooth, <code>pactl</code> for outputs and volume, and curl and ImageMagick 7 for Spotify thumbnails.</p>
 <p>To inspect the installer before running it:</p>

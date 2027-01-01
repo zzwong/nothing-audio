@@ -43,7 +43,28 @@ The editor accepts an empty slot or a compatible eight-band curve. It will not c
 
 ## Omarchy
 
-The optional [Quickshell widget](https://github.com/zzwong/nothing-audio/tree/main/omarchy) shows the aggregate BlueZ battery level. It needs `nothing-audio` on your bar’s `PATH`. From the checkout, run `omarchy plugin validate ./omarchy` and review the plugin before enabling it. Left-click opens the desktop and right-click refreshes the reading. The widget is experimental and is not enabled by the installer.
+The optional [battery widget](https://github.com/zzwong/nothing-audio/tree/main/omarchy) needs Omarchy’s Quickshell bar and `nothing-audio` on the shell’s `PATH`. It’s experimental. The manifest passes validation, but we haven’t tested the widget in a live shell.
+
+[Install the app](build.md#quick-install) first. If you don’t already have the source, run `git clone https://github.com/zzwong/nothing-audio.git` and `cd nothing-audio`. From the repository root, check the CLI and validate the plugin:
+
+```sh
+nothing-audio battery --json
+omarchy plugin validate ./omarchy
+```
+
+Review [BarWidget.qml](../omarchy/BarWidget.qml) and [manifest.json](../omarchy/manifest.json) before enabling the widget. Plugins run inside your shell. These commands copy just the widget into a new directory and place it on the right side of the bar:
+
+```sh
+id=io.github.zzwong.nothing-audio
+plugins="$HOME/.config/omarchy/plugins"
+mkdir -p "$plugins" &&
+  mkdir "$plugins/$id" &&
+  cp omarchy/BarWidget.qml omarchy/manifest.json "$plugins/$id/" &&
+  omarchy-shell shell rescanPlugins &&
+  omarchy plugin enable "$id" --section right
+```
+
+Click the battery level to open the app or right-click to refresh. If the directory already exists, the commands stop without overwriting it. To remove the widget, run `omarchy plugin remove io.github.zzwong.nothing-audio`. Removing the desktop app does not remove the widget.
 
 ## Troubleshooting
 

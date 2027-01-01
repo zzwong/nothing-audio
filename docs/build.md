@@ -12,7 +12,7 @@ Run this in a terminal as your desktop user. It checks the archive’s SHA-256, 
 curl -fsSL https://zzwong.github.io/nothing-audio/install.sh | bash
 ```
 
-Pair one supported device in Bluetooth settings, launch Nothing Audio and select **Check again** if needed. Try `nothing-audio status` to read your settings in the terminal.
+Pair one supported device in Bluetooth settings, launch Nothing Audio and select **Check again** if needed. Try `nothing-audio status` to read your settings in the terminal. If you use Omarchy, you can [add a battery widget to the bar](compatibility.md#omarchy).
 
 ## Prebuilt release
 
