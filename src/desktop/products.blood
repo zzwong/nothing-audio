@@ -12,71 +12,21 @@ priv fn parts_label(s: headset.Status) -> str {
 
 priv fn has_batteries(s: headset.Status) -> bool { s.left is .Some(_) || s.right is .Some(_) || s.case_battery is .Some(_) }
 
-priv fn paired_buds(mut c: ui.canvas.Ctx, shape: headset.Shape) {
-    let cmf = shape == .Buds
-    let color: u32 = if cmf { 0xf96927 } else { 0x222327 }
-    for side in [-1.0f32, 1.0f32] {
-        let x = 83.0 + side*39.0
-        let y = 41.0f32
-        let dx = side*9.0
-        if shape != .Stick {
-            line(mut c, x-side*11.0, y, x-side*19.0, y+4.0, 18.0, 0x4c4c50)
-        }
-        line(mut c, x, y, x+dx, y+4.0, 34.0, color)
-        line(mut c, x+dx, y+6.0, x, 82.0, 16.0, if cmf { 0xe96223 } else { 0x17181b })
-        line(mut c, x+dx+side*4.0, y+7.0, x+side*4.0, 80.0, 2.0, if cmf { 0xffad68 } else { 0x787a7f })
-        line(mut c, x+dx, y, x+dx, y+0.1, 18.0, if cmf { 0xff833f } else { 0x3b3c42 })
-        line(mut c, x+dx, y, x+dx, y+0.1, 6.0, 0x18191b)
-        line(mut c, x, 78.0, x, 78.1, 4.0, if side > 0.0 { 0xf74c36 } else { 0xf7f5ed })
-    }
-    if shape == .Stick {
-        line(mut c, 29.0, 112.0, 137.0, 112.0, 22.0, 0x78797a)
-        line(mut c, 30.0, 112.0, 136.0, 112.0, 18.0, 0xd8d8d4)
-        line(mut c, 131.0, 106.0, 131.0, 118.0, 4.0, 0xe24c34)
-    } else {
-        line(mut c, 55.0, 113.0, 111.0, 113.0, 32.0, 0x191a1e)
-        line(mut c, 54.0, 108.0, 112.0, 108.0, 19.0, 0x414247)
-        line(mut c, 40.0, 111.0, 126.0, 111.0, 2.0, 0x121316)
-        if cmf { line(mut c, 110.0, 107.0, 110.1, 107.0, 13.0, color) }
-        line(mut c, 82.0, 119.0, 84.0, 119.0, 2.5, 0xf2f1e9)
-    }
-}
-
-priv fn open_buds(mut c: ui.canvas.Ctx, clip: bool) {
-    for side in [-1.0f32, 1.0f32] {
-        let x = 83.0 + side*40.0
-        let r = if clip { 18.0f32 } else { 26.0f32 }
-        let start = if side > 0.0 { 3.95f32 } else { 0.81f32 }
-        c.arc(ui.canvas.Pt.new(x, 69.0), r, start, start+4.72, stroke(0x33353b, 9.0))
-        c.arc(ui.canvas.Pt.new(x, 69.0), r+2.0, start, start+4.72, stroke(0x797b82, 1.5))
-        for sign in [-1.0f32, 1.0f32] {
-            let y = 69.0 + sign*r*0.7
-            line(mut c, x-side*r*0.7, y, x-side*r*0.45, y, 20.0, if clip { 0xf06c28 } else { 0x1d1e23 })
-            line(mut c, x-side*r*0.7, y-3.0, x-side*r*0.45, y-3.0, 3.0, if clip { 0xffab72 } else { 0x5e6067 })
+priv fn paint_product(mut c: ui.canvas.Ctx, shape: headset.Shape) {
+    visuals.product(shape) { path, width, rgb =>
+        match path {
+            .Line(x, y, x2, y2) => line(mut c, x, y, x2, y2, width, rgb)
+            .Arc(x, y, r, start, end) => c.arc(ui.canvas.Pt.new(x, y), r, start, end, stroke(rgb, width))
+            .Quad(x, y, cx, cy, x2, y2) => c.quad_bezier(ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(x2, y2), stroke(rgb, width))
         }
     }
 }
 
-priv fn neckband(mut c: ui.canvas.Ctx) {
-    c.arc(ui.canvas.Pt.new(83.0, 61.0), 46.0, 3.14, 6.29, stroke(0x232427, 10.0))
-    for sign in [-1.0f32, 1.0f32] {
-        let x = 83.0 + sign*46.0
-        line(mut c, x, 61.0, x-sign*6.0, 111.0, 13.0, 0x26272a)
-        line(mut c, x-sign*6.0, 111.0, x-sign*6.0, 114.0, 11.0, 0xef6427)
-        c.quad_bezier(ui.canvas.Pt.new(x-sign*6.0, 114.0), ui.canvas.Pt.new(x-sign*45.0, 138.0), ui.canvas.Pt.new(x-sign*30.0, 73.0), stroke(0x424347, 2.5))
-        line(mut c, x-sign*25.0, 69.0, x-sign*34.0, 69.0, 14.0, 0x18191b)
-    }
-}
+priv fn headphones(mut c: ui.canvas.Ctx, _time: ui.Time) { paint_product(mut c, .Headset) }
 
 priv fn device_art(mut v: ui.View<Msg>, s: headset.Status) {
-    v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, time =>
-        if s.profile() is .Some(p) {
-            match p.shape {
-                .Headset => headphones(mut c, time)
-                .Neckband => neckband(mut c)
-                .Open | .Clip => open_buds(mut c, p.shape == .Clip)
-                _ => paired_buds(mut c, p.shape)
-            }
-        } else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
+    v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, _time =>
+        if s.profile() is .Some(p) { paint_product(mut c, p.shape) }
+        else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
     }
 }

@@ -80,9 +80,11 @@ priv fn equipment(s: State, mut v: web.View<Msg>) {
                 if headset.product(id) is .Some(p) { v.option(id, p.name.replace("Nothing ", ""), id == s.model) }
             }
         }
-        v.el("img") { v =>
-            v.attr("src", "images/${s.model}.png"); v.attr("alt", "")
-            v.attr("width", "166"); v.attr("height", "140")
+        if s.device.profile() is .Some(product) {
+            v.el("img") { v =>
+                v.attr("src", image_path(product.shape)); v.attr("alt", "")
+                v.attr("width", "166"); v.attr("height", "140")
+            }
         }
         v.div(class: "battery row") { v =>
             if s.model == "B192" || s.model == "B164" {

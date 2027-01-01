@@ -89,6 +89,7 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
         v.main { v => home(mut v, wasm, driver, shell) }
         footer(mut v)
     }
+    preview.product_images { path, svg => s.add_raw(path, svg) }
     for slug in GUIDES { guide(mut s, slug, css, wasm)? }
     let license = std.sys.Fs.read_text("../LICENSE")?
     let notices = std.sys.Fs.read_text("../THIRD_PARTY.md")?

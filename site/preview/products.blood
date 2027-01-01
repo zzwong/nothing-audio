@@ -1,0 +1,34 @@
+namespace preview
+
+priv fn image_path(shape: headset.Shape) -> str {
+    let name = match shape {
+        .Headset => "headset", .Stem => "stem", .Stick => "stick", .Open => "open",
+        .Clip => "clip", .Buds => "buds", .Neckband => "neckband"
+    }
+    "images/$name.svg"
+}
+
+priv fn product_path(path: visuals.Path) -> str {
+    match path {
+        .Line(x, y, u, v) => "M$x $y L$u $v"
+        .Quad(x, y, cx, cy, u, v) => "M$x $y Q$cx $cy $u $v"
+        .Arc(x, y, r, start, end) => {
+            let large = if end-start > 3.14159265 { "1" } else { "0" }
+            let from = "${x+r*std.f32.cos(start)} ${y+r*std.f32.sin(start)}"
+            let to = "${x+r*std.f32.cos(end)} ${y+r*std.f32.sin(end)}"
+            "M$from A$r $r 0 $large 1 $to"
+        }
+    }
+}
+
+// Generate once per shape, not once per table row or Wasm render.
+pub fn product_images(emit: (str, str) -> ()) {
+    for shape in [headset.Shape.Headset, .Stem, .Stick, .Open, .Clip, .Buds, .Neckband] {
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 166 140\" fill=\"none\" stroke-linecap=\"round\">\n"
+        visuals.product(shape) { path, width, rgb =>
+            svg.push("<path stroke=\"${css_color(rgb)}\" stroke-width=\"$width\" d=\"${product_path(path)}\"/>\n")
+        }
+        svg.push("</svg>\n")
+        emit(image_path(shape), svg)
+    }
+}

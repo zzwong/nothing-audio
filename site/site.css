@@ -51,6 +51,9 @@ table { width:100%; border-collapse:collapse; text-align:left; font-size:.87rem;
 th, td { vertical-align:top; padding:.8rem; border-bottom:1px solid var(--edge); min-width:6.2rem }
 th { background:#2c2c31; font-weight:600 }
 td { color:#d4d4d9 }
+table:has(.model) :is(th,td) { vertical-align:middle; min-width:0; padding:.65rem .55rem }
+.model { display:flex; gap:.75rem; align-items:center; min-width:11rem; font-weight:550; color:var(--ink); line-height:1.3 }
+.model img { flex:none; background:var(--stock); padding:3px; border-radius:9px; object-fit:contain }
 tbody tr:last-child td { border-bottom:0 }
 tbody tr:hover { background:var(--panel) }
 #find { width:100%; border:1px solid #55555b; padding:.7rem 1rem; background:var(--panel); border-radius:10px; cursor:text }
@@ -61,6 +64,8 @@ tbody tr:hover { background:var(--panel) }
   header, nav, .actions { gap:.8rem; font-size:.87rem }
   section { margin-top:2.2rem }
   .copy { display:block; margin:.65rem 0 0 }
+  .model { min-width:5.75rem; flex-direction:column; gap:.4rem; align-items:start }
+  table:has(.model) :is(th,td):not(:first-child) { min-width:5.75rem }
   .table td:first-child, .table th:first-child { position:sticky; left:0; background:#26262b; max-width:40vw; overflow-wrap:anywhere }
 }
 @media(max-width:740px){

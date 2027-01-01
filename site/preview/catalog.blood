@@ -41,7 +41,22 @@ priv fn table(mut v: web.View<str>, brand: str, data: Vec<Row>, terms: Vec<str>)
                 v.thead { v => v.tr { v => for cell in data[0].cells { v.th { v => v.text(cell) } } } }
                 v.tbody { v =>
                     for i in matches {
-                        v.tr(key: data[i].cells[1]) { v => for cell in data[i].cells { v.td { v => v.text(cell) } } }
+                        let cells = data[i].cells
+                        v.tr(key: cells[1]) { v =>
+                            v.td { v =>
+                                v.div(class: "model") { v =>
+                                    let id = cells[1].split(",")[0].trim()
+                                    if headset.product(id) is .Some(p) {
+                                        v.el("img") { v =>
+                                            v.attr("src", image_path(p.shape)); v.attr("alt", "")
+                                            v.attr("width", "56"); v.attr("height", "48")
+                                        }
+                                    }
+                                    v.text(cells[0])
+                                }
+                            }
+                            for j in 1..cells.len() { v.td { v => v.text(cells[j]) } }
+                        }
                     }
                 }
             }

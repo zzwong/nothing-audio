@@ -24,7 +24,8 @@ blood test --release
 blood build preview.bw_call --target wasm32-unknown-unknown --emit cdylib --release --opt z --lto full -o preview.wasm
 blood build site.main --release -o ../.build/site-generator
 ../.build/site-generator
-mkdir -p ../docs/assets
+mkdir -p ../docs/assets ../docs/images
+install -m644 out/images/*.svg ../docs/images/
 install -m644 out/assets/* ../docs/assets/
 install -m644 out/*.html out/sitemap.xml out/licenses.txt ../docs/
 for file in ../docs/assets/*; do

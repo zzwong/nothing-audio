@@ -76,6 +76,8 @@ test "device search accepts model names and alternate IDs" {
     let demo = web.TestApp.new(catalog("", ""), data)?
     demo.send("cmf b187")
     assert demo.render_html().contains("Buds Pro 2")
+    assert demo.render_html().contains("images/buds.svg")
     demo.send("B192")
     assert demo.render_html().contains("No matching model")
+    assert !demo.render_html().contains("images/buds.svg")
 }
