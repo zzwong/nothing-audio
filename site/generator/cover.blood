@@ -27,31 +27,30 @@ priv fn matrix(mut v: web.View<()>) {
 priv fn cover(mut v: web.View<()>, driver: str, shell: str) {
     v.cls("section", "hero") { v =>
         v.div(class: "intro") { v =>
-            v.cls_text("span", "index", "Open source  /  Desktop + CLI")
             v.h1 { v =>
                 v.text("Nothing Audio ")
                 v.cls_text("span", "sr", "for Linux")
                 matrix(mut v)
             }
-            v.p { v => v.text("Tune your Nothing and CMF headphones on Linux. Change noise cancellation, shape your EQ and control playback without reaching for your phone.") }
+            v.p { v => v.text("Adjust noise cancellation and EQ on Nothing and CMF headphones, earbuds and neckbands. Use the desktop app or the command line.") }
             v.div(class: "actions") { v =>
-                v.link("$REPO/releases/download/v0.1.0/nothing-audio-v0.1.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux ↓") }
-                link(mut v, "#try", "Try the controls →")
+                v.link("$REPO/releases/download/v0.1.0/nothing-audio-v0.1.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux") }
+                link(mut v, "#try", "Try the demo")
             }
             v.tag("small") { v =>
-                link(mut v, "$REPO/releases/tag/v0.1.0", "v0.1.0")
-                v.text("  /  x86-64  /  glibc 2.38+  /  ")
+                link(mut v, "$REPO/releases/tag/v0.1.0", "Version 0.1.0")
+                v.text(" requires x86-64 and glibc 2.38 or later. ")
                 link(mut v, "build.html", "Install guide")
             }
         }
         v.div(class: "drawing") { v =>
-            v.el("input", id: "lift", label: "Lift the earcup shell") { v => v.attr("type", "checkbox") }
+            v.el("input", id: "lift") { v => v.attr("type", "checkbox") }
             v.el("label", class: "plate") { v =>
                 v.attr("for", "lift")
-                v.el("img", class: "driver") { v => v.attr("src", driver); v.attr("alt", "Illustrated earcup with a red speaker driver") }
+                v.el("img", class: "driver") { v => v.attr("src", driver); v.attr("alt", "") }
                 v.el("img", class: "shell") { v => v.attr("src", shell); v.attr("alt", "") }
-                v.cls_text("span", "lift", "Lift shell  +")
-                v.cls_text("span", "close", "Refit shell  −")
+                v.cls_text("span", "lift", "Lift the shell")
+                v.cls_text("span", "close", "Refit the shell")
             }
         }
     }
@@ -59,9 +58,9 @@ priv fn cover(mut v: web.View<()>, driver: str, shell: str) {
 
 priv fn terminal(mut v: web.View<()>) {
     v.div(class: "terminal") { v =>
-        v.cls_text("span", "index", "Quick install")
+        v.tag("span") { v => v.text("Install from the terminal") }
         v.code { v => v.text(INSTALL) }
         v.el("button", class: "copy") { v => v.tap(.Copy { text: INSTALL, done: "Copied" }); v.text("Copy") }
-        link(mut v, "install.sh", "Review script ↗")
+        link(mut v, "install.sh", "Read the script")
     }
 }

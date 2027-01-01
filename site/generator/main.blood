@@ -26,19 +26,19 @@ priv fn header(mut v: web.View<()>, page: str) {
                     v.text(label)
                 }
             }
-            link(mut v, REPO, "GitHub ↗")
+            link(mut v, REPO, "GitHub")
         }
     }
 }
 
 priv fn footer(mut v: web.View<()>) {
     v.tag("footer") { v =>
-        v.tag("span") { v => v.text("Unofficial · Open source · MIT") }
+        v.tag("span") { v => v.text("An unofficial app released under the MIT license.") }
         v.el("nav", label: "More") { v =>
             link(mut v, "architecture.html", "How it works")
             link(mut v, "licenses.txt", "Licenses")
             link(mut v, "compatibility.html#privacy-and-audio-routing", "Privacy")
-            link(mut v, "$REPO/issues/new?template=device.yml", "Report a device ↗")
+            link(mut v, "$REPO/issues/new?template=device.yml", "Report a device")
         }
     }
 }
@@ -47,40 +47,28 @@ priv fn home(mut v: web.View<()>, wasm: str, driver: str, shell: str) {
     cover(mut v, driver, shell)
     terminal(mut v)
     v.el("section", id: "try") { v =>
-        v.cls_text("span", "index", "01  /  Interactive demo")
-        v.h2 { v => v.text("Take the controls.") }
-        v.p { v => v.text("Switch models or drag a band in Advanced EQ. This silent preview runs locally and never connects to your devices.") }
+        v.h2 { v => v.text("Try the app in your browser") }
+        v.p { v => v.text("Pick a model or drag a point in Advanced EQ. The demo is silent and won’t connect to your headphones.") }
         v.mount(preview.app(), src: wasm, boot: .Visible)
         v.p(class: "note") { v =>
-            v.text("Powered by Blood Web and WebAssembly. ")
-            link(mut v, "#demo", "Watch the video instead")
-        }
-    }
-    v.tag("section") { v =>
-        v.cls_text("span", "index", "02  /  Field guide")
-        v.h2 { v => v.text("Know your gear.") }
-        v.div(class: "links") { v =>
-            guide_link(mut v, "device-research.html", "Find your model", "Compare controls across 21 Nothing and CMF models.")
-            guide_link(mut v, "cli.html", "Use the CLI", "Check battery levels, read settings and get JSON output.")
-            guide_link(mut v, "compatibility.html#troubleshooting", "Troubleshoot", "Get help with Bluetooth, audio routing and missing controls.")
+            v.text("Don’t see your model? ")
+            link(mut v, "device-research.html", "Check all 21 device profiles")
+            v.text(" or ")
+            link(mut v, "#demo", "watch the desktop recording")
+            v.text(".")
         }
     }
     v.el("section", id: "demo") { v =>
-        v.cls_text("span", "index", "03  /  Screen recording")
-        v.h2 { v => v.text("16 seconds on Linux.") }
+        v.h2 { v => v.text("The Linux desktop app") }
         v.el("video", label: "Silent walkthrough of playback, volume, noise control and the eight-band EQ") { v =>
             v.attr("controls", ""); v.attr("muted", ""); v.attr("playsinline", ""); v.attr("preload", "none")
             v.attr("poster", "desktop.png"); v.attr("src", "controls.mp4")
         }
         v.tag("small") { v =>
-            v.text("Simulated devices. Only Headphone (1) Pro settings reads have been tested on hardware. ")
+            v.text("This recording uses a simulated device. So far, hardware testing covers reading settings on Headphone (1) Pro. ")
             link(mut v, "compatibility.html", "What’s been tested")
         }
     }
-}
-
-priv fn guide_link(mut v: web.View<()>, url: str, title: str, detail: str) {
-    v.link(url) { v => v.tag("strong") { v => v.text("$title →") }; v.text(detail) }
 }
 
 priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {

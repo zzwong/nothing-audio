@@ -13,7 +13,7 @@ header :focus-visible,.hero :focus-visible { outline-color:var(--carbon) }
 footer { margin-top:4rem; border-top:1px solid var(--edge); color:var(--muted) }
 .brand { font-size:1rem; font-weight:650; gap:10px }
 a { color:inherit; text-underline-offset:.24em }
-nav a, .brand, .primary, .links a { text-decoration:none }
+nav a, .brand, .primary { text-decoration:none }
 a:hover, [aria-current], article a { color:#ff9387 }
 :focus-visible { outline:2px solid #fff; outline-offset:3px }
 button, select, input { font:inherit; cursor:pointer }
@@ -34,15 +34,9 @@ code { padding:.08em .28em }
 pre { position:relative; padding:1rem; overflow:auto; border-radius:10px }
 pre code { padding:0; background:none }
 .copy { margin-left:1rem; padding:.25rem .6rem; font:500 .8rem system-ui }
-.links { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; margin-top:1.7rem }
-.links a { padding:1rem 0; border-top:1px solid var(--edge); color:var(--muted) }
-.links strong { display:block; margin-bottom:.3rem; color:var(--ink) }
-.links a:hover strong { color:var(--red) }
 video { display:block; width:100%; aspect-ratio:940/694; margin:1.5rem 0 1rem; border-radius:1rem; border:1px solid var(--edge) }
 .guide { display:grid; grid-template-columns:210px minmax(0,1fr); gap:clamp(2rem,5vw,5rem); margin:clamp(2rem,5vw,5rem) auto 0; max-width:1100px }
 .guide article { min-width:0; overflow-wrap:anywhere }
-.guide article::before,aside strong { font:500 .78rem/1.45 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em }
-.guide article::before { content:'●  /  Field guide'; color:var(--red); display:block; margin-bottom:1.1rem }
 .guide article h2 { padding-top:1.5rem; border-top:1px solid var(--edge) }
 aside nav { position:sticky; top:2rem; max-height:calc(100vh - 4rem); overflow:auto; padding:5px; display:grid; gap:.8rem; font-size:.9rem; color:var(--muted) }
 aside strong { color:var(--ink) }
@@ -64,7 +58,6 @@ tbody tr:hover { background:var(--panel) }
   .guide { grid-template-columns:minmax(0,1fr); gap:1.5rem; margin-top:1.6rem }
   aside nav { position:static; display:flex; gap:.6rem 1rem; max-height:none }
   aside strong { width:100% }
-  .links { grid-template-columns:1fr; gap:0 }
   header, nav, .actions { gap:.8rem; font-size:.87rem }
   section { margin-top:2.2rem }
   .copy { display:block; margin:.65rem 0 0 }
