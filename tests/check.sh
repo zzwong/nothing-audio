@@ -6,6 +6,7 @@ blood check
 blood lint src/*.blood src/*/*.blood libs/*/*.blood
 blood test --release
 ./build.sh
+./tests/skills.sh
 cc -Wall -Wextra -Werror -fsyntax-only libs/linux-host/native/*.c
 check() {
     local scenario=$1 writes=$2 expected=$3 filter=$4 result rc=0
@@ -18,6 +19,7 @@ check() {
 }
 check '' 0 0 '.battery == 74 and .model == ""' battery
 check '' 0 0 '.model == "B192" and .wear == "on" and .anc == "high"' status
+check '' 0 0 '.dry_run and .result == "profile_supported"' anc adaptive --dry-run --model B192
 check '' 0 0 '.wear == "on"' wear on
 check '' 1 0 '.wear == "off"' wear off
 for mode in low mid adaptive off transparency; do

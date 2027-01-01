@@ -1,0 +1,42 @@
+namespace nothing
+
+priv const SKILL_VERSION: str = "1.0.0"
+priv const SKILL_DESCRIPTION: str = "Use the nothing-audio CLI on Linux to check Nothing or CMF headphone and earbud batteries, inspect supported controls, troubleshoot Bluetooth settings, or change noise cancellation, EQ presets, spatial audio, wear detection, latency and dual connection."
+
+// Keep instructions in the binary so show, install and the release archive
+// always use the same version, even without a checkout or network access.
+priv fn skill_markdown() -> str {
+    let text = "---\nname: nothing-audio\ndescription: $SKILL_DESCRIPTION\nlicense: MIT\ncompatibility: Linux with nothing-audio and BlueZ for device access.\nmetadata:\n  version: \"$SKILL_VERSION\"\n---\n"
+    text.push(r#"
+# Nothing Audio for Linux
+
+Run as the desktop user without sudo. Use the installed `nothing-audio` executable, not an internal worker or a second Bluetooth client. Check `nothing-audio --help` if the installed version is unclear. Put `--json` last.
+
+## Choose the least intrusive read
+
+- For a battery question or a periodically refreshed bar, use `nothing-audio battery --json`. This reads BlueZ without opening the headset control channel. An aggregate level of 0 means empty; -1 means unavailable. Omarchy uses this read too.
+- For individual earbuds, firmware, model or settings, use `nothing-audio status --json` once. It opens a short control session. Do not poll it or run several control commands in parallel.
+- For an offline question, use `nothing-audio capabilities --json`, `nothing-audio capabilities --model B192 --json`, `nothing-audio schema --json` or `nothing-audio doctor --json`. Substitute the actual product ID, not a Bluetooth display name. B172 and B195 are both Buds Pro 2 but only B195 can switch dual connection. For Ear (stick), pass the reported firmware with `--firmware` after the model. A profile is an upper bound, not a reading.
+
+## Read the result
+
+Check the exit code before interpreting fields. Exit 0 means the command completed, not that all readings exist. Exit 1 means a device, transport or confirmation error; inspect `error` on stdout. Exit 2 means invalid usage; read stderr instead of parsing it as JSON.
+
+`battery`, `left`, `right` and `case_battery` are percentages or -1. In `charging`, masks 4, 8, 16 and 64 mark left, right, case and single-device charging. Empty model or firmware strings and `unknown` settings are missing, not disabled. Do not infer a device from a battery-only report. Avoid exposing Bluetooth addresses in reports.
+
+## Change one setting
+
+Only change a stored setting when the user requests it. For a question, explain the options instead. Start with status and check `connected`, `error`, the product ID and the current value. Stop if the target is unclear, the requested reading is missing or the setting is already selected.
+
+Use the model capabilities to choose a value for `anc`, `eq`, `spatial`, `wear`, `latency` or `dual`. Check a proposed change offline, for example `nothing-audio anc adaptive --dry-run --model B192 --json`. This validates a profile, not a live connection. Only `profile_supported` passes this check; `syntax_only` says nothing about device support. Do not continue on `firmware_required` or `unsupported`. Do not switch presets over an advanced or custom curve. Use the desktop for saved curves.
+
+For an explicitly requested and supported change, run the command once without the dry-run and model options, for example `nothing-audio anc adaptive --json`. The CLI reads back the result. Compare the returned model and setting with the request. If confirmation is missing or the device changed, report uncertainty. Read status once to check if appropriate; never repeat the write automatically. A lost acknowledgment does not mean the device rejected it.
+
+## Troubleshoot
+
+If disconnected, ask the user to connect one supported device. For multiple devices, ask which one to use and let the user resolve the connection. For busy controls, wait for the other operation to finish or ask the user to close competing headphone apps. Working music playback does not guarantee an available settings channel. Do not unpair, disconnect, switch codecs or change audio routing to recover settings access.
+
+Volume, mute, player selection, playback and seeking are desktop controls, not CLI settings. These profiles are experimental. Only B192 settings reads have been checked on hardware; writes and other profiles have simulator coverage.
+"#)
+    text
+}

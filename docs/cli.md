@@ -15,6 +15,45 @@ Use `.build/nothing-audio` before installation. Run commands as your desktop use
 
 Use `battery` for periodic status bars; it reads only the aggregate percentage from BlueZ. Use `status` for a product ID, a model name and individual earbud and case levels. Reserve `status` for explicit refreshes: the headphones can refuse a second control connection while another client is active.
 
+## Agent skill
+
+Current source builds bundle a [portable skill](https://agentskills.io/specification) for reading battery levels, checking compatibility and safely changing one setting at a time. The v0.1.0 download does not include it. [Build from source](build.md) if `nothing-audio --help` doesn’t list `skills`.
+
+```sh
+nothing-audio skills list --json
+nothing-audio skills show nothing-audio
+nothing-audio skills install nothing-audio --agent pi --dry-run
+nothing-audio skills install nothing-audio --agent pi
+```
+
+Choose one destination. `pi` uses `~/.pi/agent/skills`, `claude` uses `~/.claude/skills` and `codex` uses `~/.agents/skills`. Pi also discovers the shared Codex location. Avoid duplicate installs. For a custom configuration, replace `--agent pi` with `--dir /absolute/path/to/skills`. Reload the agent after installation. In Pi, run `/reload` and try `/skill:nothing-audio Check my battery`.
+
+```sh
+nothing-audio skills update nothing-audio --agent pi
+nothing-audio skills remove nothing-audio --agent pi
+nothing-audio skills export nothing-audio --dir ./export
+```
+
+These commands work offline. Add `--dry-run` to preview the destination or `--json` last for machine-readable output. Install and update use the skill bundled with the running executable. They never fetch new code or modify agent settings. Removal is separate from uninstalling the app. Local edits, unmanaged files and symlinks are not overwritten. Export writes a standalone `nothing-audio/SKILL.md` for manual use, without an ownership marker.
+
+## Offline discovery
+
+These commands do not contact Bluetooth, open a window or change any device settings.
+
+```sh
+nothing-audio capabilities --json
+nothing-audio capabilities --model B192 --json
+nothing-audio capabilities --model B157 --firmware 1.0.2.18 --json
+nothing-audio schema --json
+nothing-audio examples list --json
+nothing-audio doctor --json
+nothing-audio anc adaptive --dry-run --model B192 --json
+```
+
+`capabilities` lists public read commands and setting values. A product ID narrows them to the model’s documented possibilities. `conditional` lists settings that still need a firmware version. Check the connected device with `status` before making a change. `schema` describes the JSON returned by device commands. `doctor` checks for the system bus socket and local environment hints, not whether BlueZ is running or a headset is connected.
+
+For settings, `--dry-run` must follow the value. Without `--model`, `syntax_only` means the command parses. With a model, `profile_supported` means the profile allows it. Neither result confirms that a device is present or writable. `unsupported` and `firmware_required` exit with code 1. Unknown product IDs and invalid arguments exit with code 2. `--model` and `--firmware` are offline filters, not a way to target a live write.
+
 ## Change settings
 
 These commands can change settings stored on the headphones. Hardware readback of writes is **not yet verified**. Check `status` first and note the original value.
@@ -83,5 +122,5 @@ fi
 | Code | Meaning |
 | --- | --- |
 | `0` | Command completed, including a battery query with no percentage available. |
-| `1` | Device, transport or readback error. With `--json`, inspect `error` on stdout. |
+| `1` | Device, transport or readback error (`error` on stdout with `--json`), rejected dry run (`result`), or skill file conflict (stderr). |
 | `2` | Invalid arguments or window creation failure. Usage errors go to stderr, not JSON. |

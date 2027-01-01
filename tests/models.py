@@ -31,6 +31,9 @@ def run(model, *args, writes=0, failure=False, scenario=''):
 
 for name, ids in MODELS.items():
     for model in ids.split():
+        offline = json.loads(subprocess.check_output([
+            '.build/nothing-audio', 'capabilities', '--model', model, '--json']))
+        assert offline['name'] == name and offline['model'] == model and offline['offline']
         s = run(model, 'status')
         assert (s['model'], s['name']) == (model, name), s
         assert s['editable'] == (model in ('B170', 'B192'))

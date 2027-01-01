@@ -1,7 +1,7 @@
 Package {
     name: "nothing-audio"
     entry: "nothing.main"
-    caps: [.Env, .Stdio, .Process]
+    caps: [.Env, .Stdio, .Process, .Fs]
     deps: [
         Dep { name: "headset" }
         Dep { name: "presentation" }

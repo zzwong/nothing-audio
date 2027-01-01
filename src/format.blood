@@ -66,7 +66,7 @@ priv fn error_text(s: headset.Status) -> str {
 }
 
 /// Stable public schema, independent of the private typed worker message.
-@derive(std.Json)
+@derive(std.Json, std.JsonSchema)
 priv struct Report {
     connected: bool, battery: i32, model: str, name: str,
     left: i32, right: i32, case_battery: i32, charging: u8,

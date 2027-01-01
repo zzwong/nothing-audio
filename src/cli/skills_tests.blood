@@ -1,0 +1,38 @@
+namespace nothing
+
+test "update only replaces an unchanged managed release" {
+    provide { std.sys.MemFs } {
+        let path = "/skills/nothing-audio/SKILL.md"
+        let old = managed_skill("---\nname: nothing-audio\nmetadata:\n  version: \"0.9.0\"\n---\nEarlier skill.\n")
+        std.sys.Fs.make_dir_all("/skills/nothing-audio")?
+        std.sys.Fs.write_atomic(path, old)?
+        assert (manage_skill("/skills", "update", true)?).changed
+        assert std.sys.Fs.read_text(path)? == old
+        assert (manage_skill("/skills", "update", false)?).changed
+        assert std.sys.Fs.read_text(path)? == managed_skill(skill_markdown())
+        assert !(manage_skill("/skills", "update", false)?).changed
+        assert !owned_skill("$old\nlocal changes")
+    }
+}
+
+test "offline discovery agrees with public command parsing and profile policy" {
+    let all = capabilities("", .None, .None)
+    assert all.settings.len() == 6
+    for item in all.settings {
+        for value in item.values {
+            let a = parse([item.command.clone(), value.clone()], 2) ?? { assert false; return }
+            assert !(a is .Apply | .Bypass)
+        }
+    }
+    for id in ["B172", "B187", "B195", "B157", "B189", "B192"] {
+        let profile = headset.product(id)
+        let p = profile ?? { assert false; return }
+        let result = capabilities(id, profile, .None)
+        for action in SETTINGS {
+            let listed = for item in result.settings {
+                if item.command == command(action) { break item.values.contains(argument(action)) }
+            } else { false }
+            assert listed == headset.supports(p, action, .None)
+        }
+    }
+}

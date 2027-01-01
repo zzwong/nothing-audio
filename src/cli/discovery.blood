@@ -1,0 +1,103 @@
+namespace nothing
+
+priv const DISCOVERY_USAGE: str = "nothing-audio capabilities [--model ID [--firmware VERSION]] [--json]\nnothing-audio COMMAND VALUE --dry-run [--model ID [--firmware VERSION]] [--json]\nnothing-audio schema | examples list | doctor [--json]"
+
+@derive(std.Json)
+priv struct Setting { command: str, values: Vec<str> }
+@derive(std.Json)
+priv struct Capabilities {
+    offline: bool = true, model: str, name: str, firmware: str,
+    reads: Vec<str> = ["battery", "status"], settings: Vec<Setting>, conditional: Vec<str>
+}
+@derive(std.Json)
+priv struct Validation { dry_run: bool = true, model: str, command: str, value: str, result: str }
+@derive(Copy, std.Json)
+priv struct Diagnosis { offline: bool = true, session_bus_env: bool, system_bus_socket: bool, display_env: bool, home_env: bool }
+
+priv fn offline_output(text: str, json: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let line = if json { text.clone() } else { std.json.format_pretty(text) catch { std.json.Bad { .. } => text.clone() } }
+    std.sys.Stdio.write_out("$line\n")?
+}
+
+priv fn doctor() -> Diagnosis needs { std.sys.Env, std.sys.Fs } {
+    Diagnosis {
+        session_bus_env: std.sys.Env.var_non_empty("DBUS_SESSION_BUS_ADDRESS") is .Some(_),
+        system_bus_socket: std.sys.Fs.exists("/run/dbus/system_bus_socket") catch { std.sys.IoError { .. } => false },
+        display_env: std.sys.Env.var_non_empty("WAYLAND_DISPLAY") is .Some(_) || std.sys.Env.var_non_empty("DISPLAY") is .Some(_),
+        home_env: std.sys.Env.var_non_empty("HOME") is .Some(_)
+    }
+}
+
+// The profile describes possible commands, not the settings returned by a live read.
+priv fn eligibility(a: headset.Action, p: Option<headset.Product>, firmware: Option<str>) -> str {
+    let .Some(product) = p else { return "syntax_only" }
+    if product.noise == .Stick && firmware is .None && a is .Anc(.High) | .Anc(.Off) { return "firmware_required" }
+    if headset.supports(product, a, firmware) { "profile_supported" } else { "unsupported" }
+}
+
+priv fn capabilities(id: str, p: Option<headset.Product>, firmware: Option<str>) -> Capabilities {
+    let name = if p is .Some(product) { product.name.clone() } else { "" }
+    // SETTINGS keeps all values of a command together, including both EQ families.
+    let settings: Vec<Setting> = []
+    let conditional: Vec<str> = []
+    for action in SETTINGS {
+        let cmd = command(action)
+        let result = eligibility(action, p, firmware)
+        if result == "firmware_required" { conditional.push("$cmd ${argument(action)}"); continue }
+        if result == "unsupported" { continue }
+        if settings.is_empty() || settings[settings.len()-1].command != cmd {
+            settings.push(Setting { command: cmd.clone(), values: [] })
+        }
+        let last = settings.len()-1
+        settings[last].values.push(argument(action))
+    }
+    Capabilities { model: id.clone(), name: move name, firmware: firmware.clone() ?? "", settings: move settings, conditional: move conditional }
+}
+
+priv fn discovery_usage() -> Option<u8> needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(DISCOVERY_USAGE)
+    .Some(2)
+}
+
+priv fn discovery(args: Vec<str>, n: u64, json: bool) -> Option<u8> needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let cmd = args[0]
+    if cmd == "doctor" || cmd == "schema" {
+        if n != 1 { return discovery_usage() }
+        let result = if cmd == "doctor" { std.json.encode(doctor()) } else { std.json.encode(Report.json_schema()) }
+        offline_output(result, json)?
+        return .Some(0)
+    }
+    if cmd == "examples" {
+        if n != 2 || args[1] != "list" { return discovery_usage() }
+        let examples: Vec<str> = ["nothing-audio battery --json", "nothing-audio status --json", "nothing-audio capabilities --model B192 --json", "nothing-audio anc adaptive --dry-run --model B192 --json"]
+        offline_output(std.json.encode(examples), json)?
+        return .Some(0)
+    }
+    let dry = n >= 3 && args[2] == "--dry-run"
+    if cmd != "capabilities" && !dry { return .None }
+    let start = if dry { 3u64 } else { 1u64 }
+    let id = ""
+    let firmware: Option<str> = .None
+    if n != start {
+        if (n != start+2 && n != start+4) || args[start] != "--model" { return discovery_usage() }
+        id = args[start+1].clone()
+        if headset.product(id) is .None { std.sys.Stdio.eprintln("Unknown product ID: $id"); return .Some(2) }
+        if n == start+4 {
+            let version = args[start+3]
+            if args[start+2] != "--firmware" || headset.version_text(version) is .None || version.split(".").len() < 3 { return discovery_usage() }
+            for field in version.split(".") { let _ = std.num.parse_u64(field) ?? return discovery_usage() }
+            firmware = .Some(version.clone())
+        }
+    }
+    let p = headset.product(id)
+    if dry {
+        let .Some(a) = parse(args, 2) else { return discovery_usage() }
+        if a is .Apply | .Bypass { return discovery_usage() }
+        let result = eligibility(a, p, firmware)
+        let code: u8 = if result == "unsupported" || result == "firmware_required" { 1 } else { 0 }
+        offline_output(std.json.encode(Validation { model: move id, command: command(a), value: argument(a), result: move result }), json)?
+        return .Some(code)
+    }
+    offline_output(std.json.encode(capabilities(id, p, firmware)), json)?
+    .Some(0)
+}

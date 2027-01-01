@@ -35,6 +35,7 @@ single_unit = model in ('B164', 'B170', 'B175', 'B186', 'B192', 'B198')
 listening = model in 'B168 B172 B175 B179 B184 B185 B187 B189 B193 B195 B197'.split()
 wear, anc = 1, 1
 seen = []
+bluez_calls = []
 settings = {0xc01f: b'\x00', 0xc04c: bytes([int(scenario == 'advanced')]),
             0xc04f: b'\x00\x00', 0xc041: b'\x02', 0xc027: b'\x00', 0xc042: b'1.0.1.43'}
 settings[0xc04d] = bytes(110)
@@ -112,6 +113,7 @@ def peer(sock):
 class BlueZ(dbus.service.Object):
     @dbus.service.method('org.freedesktop.DBus.ObjectManager', out_signature='a{oa{sa{sv}}}')
     def GetManagedObjects(self):
+        bluez_calls.append('discover')
         label = 'Nothing ear (1)' if legacy else 'Renamed Bluetooth audio'
         obj = {'org.bluez.Device1': dict(Name=label,
                Connected=scenario != 'offline', Paired=scenario != 'unpaired',
@@ -124,6 +126,7 @@ class BlueZ(dbus.service.Object):
 
     @dbus.service.method('org.bluez.ProfileManager1', in_signature='osa{sv}', sender_keyword='sender')
     def RegisterProfile(self, profile, service, options, sender=None):
+        bluez_calls.append('register')
         assert service == uuid and options['Role'] == 'client' and not options['AutoConnect']
         self.client = bus.get_object(sender, profile, introspect=False)
 
@@ -154,6 +157,8 @@ proc = subprocess.Popen(sys.argv[1:])
 GLib.child_watch_add(proc.pid, lambda pid, code: (setattr(proc, 'returncode', os.waitstatus_to_exitcode(code)), loop.quit()))
 loop.run()
 if scenario in ('foreign', 'unpaired', 'offline', 'two'): assert not seen
+if '--dry-run' in sys.argv[2:]: assert not bluez_calls and not seen
+if sys.argv[2:3] == ['battery']: assert 'register' not in bluez_calls and not seen
 if scenario == 'other': assert seen == [0xc01c]
 if model in ('B174', 'B189') or (model == 'B157' and scenario == 'old'): assert 0xc01e not in seen
 if model not in ('B170', 'B192'): assert 0xc04d not in seen

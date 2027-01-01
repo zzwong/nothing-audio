@@ -1,0 +1,114 @@
+namespace nothing
+
+priv const SKILL_USAGE: str = "nothing-audio skills list | show nothing-audio [--json]\nnothing-audio skills install|update|remove nothing-audio (--agent pi|claude|codex | --dir PARENT) [--dry-run] [--json]\nnothing-audio skills export nothing-audio --dir PARENT [--dry-run] [--json]"
+
+@derive(std.Json)
+priv struct SkillInfo { name: str = "nothing-audio", version: str = SKILL_VERSION, description: str = SKILL_DESCRIPTION }
+@derive(std.Json)
+priv struct SkillPlan { operation: str, path: str, version: str = SKILL_VERSION, dry_run: bool, changed: bool }
+priv struct Conflict { message: str }
+
+priv fn skill_root(flag: str, target: str) -> Option<str> needs { std.sys.Env } {
+    if flag == "--dir" && !target.is_empty() && !target.starts_with("-") { return .Some(target.clone()) }
+    if flag != "--agent" { return .None }
+    let home = std.sys.Env.var_non_empty("HOME") ?? return .None
+    if !home.starts_with("/") { return .None }
+    match target {
+        "pi" => .Some("$home/.pi/agent/skills")
+        "claude" => .Some("$home/.claude/skills")
+        "codex" => .Some("$home/.agents/skills")
+        _ => .None
+    }
+}
+
+// The mark and the body are replaced together. The checksum detects local
+// edits, not authenticity. An exported or hand-created file has no mark.
+priv fn managed_skill(body: str) -> str {
+    let digest = std.enc.hex_32(std.hash.blake3(body))
+    "${body}\n<!-- installed by nothing-audio: $digest -->\n"
+}
+
+priv fn owned_skill(text: str) -> bool {
+    let parts = text.split_once("\n<!-- installed by nothing-audio: ") ?? return false
+    parts.before.starts_with("---\nname: nothing-audio\n") && text == managed_skill(parts.before)
+}
+
+priv fn path_kind(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.lstat(path) catch {
+        e => if e.kind is .NotFound { return .None } else { fail e }
+    }
+    .Some(st.kind)
+}
+
+priv fn manage_skill(root: str, op: str, dry: bool) -> SkillPlan needs { std.sys.Fs } fails { std.sys.IoError, Conflict } {
+    // Refuse symlinks even in a parent component, including on a dry run.
+    let parent = if root.starts_with("/") { "/" } else { "." }
+    for piece in root.split("/") {
+        if piece == "" || piece == "." { continue }
+        if piece == ".." { fail Conflict { message: "Use a destination without .." } }
+        parent = std.path.join(parent, piece)
+        if path_kind(parent)? is .Some(kind) && kind != .Dir { fail Conflict { message: "Not a plain directory: $parent" } }
+    }
+    let dir = std.path.join(parent, "nothing-audio")
+    let path = "$dir/SKILL.md"
+    let plan = SkillPlan { operation: op.clone(), path: path.clone(), dry_run: dry, changed: false }
+    let body = skill_markdown()
+    let desired = if op == "export" { body.clone() } else { managed_skill(body) }
+    let kind = path_kind(dir)?
+    if kind is .None {
+        if op == "remove" { return move plan }
+        if op == "update" { fail Conflict { message: "Not installed: $dir" } }
+        if !dry {
+            std.sys.Fs.make_dir_all(parent)?
+            std.sys.Fs.create_dir(dir)?
+            std.sys.Fs.write_atomic(path, desired)?
+        }
+    } else {
+        if kind != .Some(.Dir) || path_kind(path)? != .Some(.File) {
+            fail Conflict { message: "Refusing to replace an unmanaged path: $dir" }
+        }
+        let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, 65536)?
+        let current = bytes.to_str() catch { _ => fail Conflict { message: "Not a text skill: $path" } }
+        if op != "remove" && current == desired { return move plan }
+        if !owned_skill(current) { fail Conflict { message: "Unmanaged or locally edited skill; leaving it intact: $path" } }
+        if op == "install" || op == "export" { fail Conflict { message: "Another version is installed. Use skills update: $path" } }
+        if op == "remove" {
+            if std.sys.Fs.list(dir)?.len() != 1 { fail Conflict { message: "Extra files in $dir; leaving it intact." } }
+            if !dry { std.sys.Fs.remove(path)?; std.sys.Fs.remove(dir)? }
+        } else if !dry { std.sys.Fs.write_atomic(path, desired)? }
+    }
+    plan.changed = true
+    move plan
+}
+
+priv fn skills(args: Vec<str>, n: u64, json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    if n == 1 || (n == 2 && args[1] == "--help") { std.sys.Stdio.write_out("$SKILL_USAGE\n")?; return 0 }
+    let op = args[1]
+    if n == 2 && op == "list" {
+        let info: Vec<SkillInfo> = [SkillInfo {}]
+        let line = if json { std.json.encode(info) } else { "nothing-audio $SKILL_VERSION  $SKILL_DESCRIPTION" }
+        std.sys.Stdio.write_out("$line\n")?
+        return 0
+    }
+    if n >= 3 && args[2] == "nothing-audio" {
+        if op == "show" && n == 3 {
+            let text = skill_markdown()
+            if json { std.sys.Stdio.write_out("${std.json.encode(text)}\n")? } else { std.sys.Stdio.write_out(text)? }
+            return 0
+        }
+        if (n == 5 || (n == 6 && args[5] == "--dry-run")) && (op == "install" || op == "update" || op == "remove" || (op == "export" && args[3] == "--dir")) {
+            if skill_root(args[3], args[4]) is .Some(root) {
+                let plan = manage_skill(root, op, n == 6) catch {
+                    Conflict { message } => { std.sys.Stdio.eprintln(message); return 1 }
+                    std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("Could not $op skill: $path"); return 1 }
+                }
+                let prefix = if !plan.changed { "No change" } else if plan.dry_run { "Would $op" } else { "$op complete" }
+                let line = if json { std.json.encode(plan) } else { "$prefix: ${plan.path} (skill $SKILL_VERSION)" }
+                std.sys.Stdio.write_out("$line\n")?
+                return 0
+            }
+        }
+    }
+    std.sys.Stdio.eprintln(SKILL_USAGE)
+    2
+}

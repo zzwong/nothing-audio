@@ -1,7 +1,7 @@
 namespace headset
 
 // Fixed units avoid rounding drift across repeated UI edits and JSON trips.
-@derive(Copy, Eq, std.Json)
+@derive(Copy, Eq, std.Json, std.JsonSchema)
 pub struct Band { pub hz: i32, pub half_db: i32 = 0, pub q10: i32 = 10 }
 @derive(std.Json)
 pub struct CurveChange { pub before: Vec<Band>, pub after: Vec<Band> }

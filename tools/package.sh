@@ -13,6 +13,7 @@ trap 'rm -rf -- "$stage"' EXIT
 root=$stage/$name
 install -Dm755 "$2" "$root/bin/nothing-audio"
 "$root/bin/nothing-audio" --help >/dev/null
+"$root/bin/nothing-audio" skills export nothing-audio --dir "$root/skills" >/dev/null
 install -Dm644 docs/mark.svg "$root/docs/mark.svg"
 install -m755 install.sh "$root/"
 install -m644 LICENSE THIRD_PARTY.md "$3/THIRD-PARTY-NOTICES.md" "$3/UNICODE-LICENSE.txt" "$root/"

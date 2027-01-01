@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CLI reference · Nothing Audio for Linux</title><link rel="stylesheet" href="/nothing-audio/assets/site.3bdfa87b2f89.css"><meta name="color-scheme" content="dark"><link rel="canonical" href="https://zzwong.github.io/nothing-audio/cli.html"><link rel="icon" type="image/svg+xml" href="mark.svg"></head><body><header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Nothing Audio</a><nav aria-label="Main"><a href="./#try">Try it</a><a href="device-research.html">Devices</a><a href="build.html">Install</a><a href="cli.html" aria-current="page">CLI</a><a href="compatibility.html">Help</a><a href="https://github.com/zzwong/nothing-audio">GitHub</a></nav></header><main class="guide"><aside><nav aria-label="On this page"><strong>On this page</strong><a href="#read-without-changing-settings">Read without changing settings</a><a href="#change-settings">Change settings</a><a href="#json">JSON</a><a href="#exit-codes">Exit codes</a></nav></aside><article><h1 id="nothing-audio-reference"><code>nothing-audio</code> reference</h1>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CLI reference · Nothing Audio for Linux</title><link rel="stylesheet" href="/nothing-audio/assets/site.3bdfa87b2f89.css"><meta name="color-scheme" content="dark"><link rel="canonical" href="https://zzwong.github.io/nothing-audio/cli.html"><link rel="icon" type="image/svg+xml" href="mark.svg"></head><body><header><a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Nothing Audio</a><nav aria-label="Main"><a href="./#try">Try it</a><a href="device-research.html">Devices</a><a href="build.html">Install</a><a href="cli.html" aria-current="page">CLI</a><a href="compatibility.html">Help</a><a href="https://github.com/zzwong/nothing-audio">GitHub</a></nav></header><main class="guide"><aside><nav aria-label="On this page"><strong>On this page</strong><a href="#read-without-changing-settings">Read without changing settings</a><a href="#agent-skill">Agent skill</a><a href="#offline-discovery">Offline discovery</a><a href="#change-settings">Change settings</a><a href="#json">JSON</a><a href="#exit-codes">Exit codes</a></nav></aside><article><h1 id="nothing-audio-reference"><code>nothing-audio</code> reference</h1>
 <p><a href="./">Home</a> · <a href="build.html">Build</a> · <a href="compatibility.html#troubleshooting">Troubleshooting</a></p>
 <p>Use <code>.build/nothing-audio</code> before installation. Run commands as your desktop user, not with <code>sudo</code>.</p>
 <h2 id="read-without-changing-settings">Read without changing settings</h2>
@@ -29,6 +29,28 @@
 </tbody>
 </table></div>
 <p>Use <code>battery</code> for periodic status bars; it reads only the aggregate percentage from BlueZ. Use <code>status</code> for a product ID, a model name and individual earbud and case levels. Reserve <code>status</code> for explicit refreshes: the headphones can refuse a second control connection while another client is active.</p>
+<h2 id="agent-skill">Agent skill</h2>
+<p>Current source builds bundle a <a href="https://agentskills.io/specification">portable skill</a> for reading battery levels, checking compatibility and safely changing one setting at a time. The v0.1.0 download does not include it. <a href="build.html">Build from source</a> if <code>nothing-audio --help</code> doesn’t list <code>skills</code>.</p>
+<pre><code class="language-sh">nothing-audio skills list --json
+nothing-audio skills show nothing-audio
+nothing-audio skills install nothing-audio --agent pi --dry-run
+nothing-audio skills install nothing-audio --agent pi</code></pre>
+<p>Choose one destination. <code>pi</code> uses <code>~/.pi/agent/skills</code>, <code>claude</code> uses <code>~/.claude/skills</code> and <code>codex</code> uses <code>~/.agents/skills</code>. Pi also discovers the shared Codex location. Avoid duplicate installs. For a custom configuration, replace <code>--agent pi</code> with <code>--dir /absolute/path/to/skills</code>. Reload the agent after installation. In Pi, run <code>/reload</code> and try <code>/skill:nothing-audio Check my battery</code>.</p>
+<pre><code class="language-sh">nothing-audio skills update nothing-audio --agent pi
+nothing-audio skills remove nothing-audio --agent pi
+nothing-audio skills export nothing-audio --dir ./export</code></pre>
+<p>These commands work offline. Add <code>--dry-run</code> to preview the destination or <code>--json</code> last for machine-readable output. Install and update use the skill bundled with the running executable. They never fetch new code or modify agent settings. Removal is separate from uninstalling the app. Local edits, unmanaged files and symlinks are not overwritten. Export writes a standalone <code>nothing-audio/SKILL.md</code> for manual use, without an ownership marker.</p>
+<h2 id="offline-discovery">Offline discovery</h2>
+<p>These commands do not contact Bluetooth, open a window or change any device settings.</p>
+<pre><code class="language-sh">nothing-audio capabilities --json
+nothing-audio capabilities --model B192 --json
+nothing-audio capabilities --model B157 --firmware 1.0.2.18 --json
+nothing-audio schema --json
+nothing-audio examples list --json
+nothing-audio doctor --json
+nothing-audio anc adaptive --dry-run --model B192 --json</code></pre>
+<p><code>capabilities</code> lists public read commands and setting values. A product ID narrows them to the model’s documented possibilities. <code>conditional</code> lists settings that still need a firmware version. Check the connected device with <code>status</code> before making a change. <code>schema</code> describes the JSON returned by device commands. <code>doctor</code> checks for the system bus socket and local environment hints, not whether BlueZ is running or a headset is connected.</p>
+<p>For settings, <code>--dry-run</code> must follow the value. Without <code>--model</code>, <code>syntax_only</code> means the command parses. With a model, <code>profile_supported</code> means the profile allows it. Neither result confirms that a device is present or writable. <code>unsupported</code> and <code>firmware_required</code> exit with code 1. Unknown product IDs and invalid arguments exit with code 2. <code>--model</code> and <code>--firmware</code> are offline filters, not a way to target a live write.</p>
 <h2 id="change-settings">Change settings</h2>
 <p>These commands can change settings stored on the headphones. Hardware readback of writes is <strong>not yet verified</strong>. Check <code>status</code> first and note the original value.</p>
 <div class="table" tabindex="0"><table>
@@ -124,7 +146,7 @@ fi</code></pre>
 </tr>
 <tr>
 <td><code>1</code></td>
-<td>Device, transport or readback error. With <code>--json</code>, inspect <code>error</code> on stdout.</td>
+<td>Device, transport or readback error (<code>error</code> on stdout with <code>--json</code>), rejected dry run (<code>result</code>), or skill file conflict (stderr).</td>
 </tr>
 <tr>
 <td><code>2</code></td>
