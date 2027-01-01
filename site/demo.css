@@ -124,6 +124,15 @@
 .dock audio::-webkit-media-controls-timeline {
   filter:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><filter id='seek'><feComponentTransfer result='rail'><feFuncA type='table' tableValues='0 .2 .35 1'/></feComponentTransfer><feFlood flood-color='%23ff6858'/><feComposite in2='rail' operator='in'/></filter></svg>#seek")
 }
+/* Firefox hard-codes #00b6f0 inside the native player. Map it to #ff6858
+   while keeping neutral pixels unchanged (each RGB row sums to one). */
+@supports (-moz-appearance:none) {
+  @media (forced-colors:none) {
+    .dock audio {
+      filter:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><filter id='seek' color-interpolation-filters='sRGB'><feColorMatrix values='-.0625 0 1.0625 0 0  .42857 .57143 0 0 0  .51648 .48352 0 0 0  0 0 0 1 0'/></filter></svg>#seek")
+    }
+  }
+}
 .dock img { border-radius:5px }
 #console .dock button { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; padding:0 }
 #console .routes button { border-radius:9px }
