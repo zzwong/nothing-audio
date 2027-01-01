@@ -19,7 +19,7 @@ priv fn product_path(path: visuals.Path) -> str {
 pub fn product_images(emit: (str, str) -> ()) {
     for id in visuals.MODELS {
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 166 140\" fill=\"none\" stroke-linecap=\"round\">\n"
-        visuals.product(id, visuals.Display {}) { path, width, rgb =>
+        visuals.product(id, visuals.initial(id)) { path, width, rgb =>
             svg.push("<path stroke=\"${css_color(rgb)}\" stroke-width=\"$width\" d=\"${product_path(path)}\"/>\n")
         }
         svg.push("</svg>\n")

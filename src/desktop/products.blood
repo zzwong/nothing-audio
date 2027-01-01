@@ -22,7 +22,7 @@ priv fn paint_product(mut c: ui.canvas.Ctx, id: str, look: visuals.Display, k: f
     }
 }
 
-priv fn headphones(mut c: ui.canvas.Ctx, _time: ui.Time) { paint_product(mut c, "B192", visuals.Display {}, 1.0) }
+priv fn headphones(mut c: ui.canvas.Ctx, _time: ui.Time) { paint_product(mut c, "B192", visuals.initial("B192"), 1.0) }
 
 priv fn device_art(mut v: ui.View<Msg>, d: Desktop) {
     let s = d.status
@@ -33,7 +33,7 @@ priv fn device_art(mut v: ui.View<Msg>, d: Desktop) {
         }
         v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, _time =>
             if s.model is .Some(id) && s.profile() is .Some(_) {
-                let look = if d.illustrated == id { d.look } else { visuals.Display {} }
+                let look = if d.illustrated == id { d.look } else { visuals.initial(id) }
                 paint_product(mut c, id, look, 1.0)
             } else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
         }

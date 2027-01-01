@@ -41,7 +41,7 @@ priv fn init(move p: Props) -> State {
         if profile.noise == .Stick { device.firmware = .Some("1.0.2.0") }
         if profile.tuning == .Listening { device.eq = .Some(.Listening(.Rock)) }
     }
-    State { device: move device, model: move model }
+    State { device: move device, look: visuals.initial(model), model: move model }
 }
 
 priv fn change(mut s: State, action: headset.Action) {

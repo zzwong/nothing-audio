@@ -85,7 +85,7 @@ priv fn equipment(s: State, mut v: web.View<Msg>) {
         }
         v.el("button", key: "inspect", class: "inspect", label: "View device and colors") { v =>
             v.on_click(.Inspect(s.model.clone()))
-            if s.look.color == 0 && !s.look.closed && s.look.angle == 0 {
+            if s.look.color == 0 && !s.look.closed && s.look.angle == visuals.initial(s.model).angle {
                 v.el("img") { v =>
                     v.attr("src", image_path(s.model)); v.attr("alt", "")
                     v.attr("width", "166"); v.attr("height", "140")

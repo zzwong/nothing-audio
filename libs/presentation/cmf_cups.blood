@@ -1,0 +1,62 @@
+namespace visuals
+
+// Orthographic projection of a circular pad. Each disk is tangent to the
+// ellipse at ±x for a given y. Neither the rim nor the opening has flat sides.
+priv fn oval(draw: (Path, f32, u32) -> (), x: f32, y: f32, a: f32, b: f32, tilt: f32, color: u32) {
+    let e2 = 1.0-a*a/(b*b)
+    let vertical = std.f32.sqrt(1.0-tilt*tilt)
+    for i in 0..11 {
+        let t = (i.to_f32()-5.0)/5.0
+        let offset = b*e2*t
+        let diameter = 2.0*a*std.f32.sqrt(1.0-e2*t*t)
+        dot(draw, x+tilt*offset, y+vertical*offset, diameter, color)
+    }
+}
+
+priv fn cmf_cups(draw: (Path, f32, u32) -> (), p: Paint, turn: f32) {
+    if turn == 0.0 {
+        // Edge-on: the two cushions lean in toward the listener's jaw.
+        for side in [-1.0f32,1.0f32] {
+            let x = 83.0+side*31.0
+            for i in 0..5 {
+                let t = i.to_f32()
+                let color = mix(p.shade, p.body, i.to_u32()*25)
+                draw(.Line(x+side*5.0, 83.0, x-side*5.0, 119.0-t), 24.0-t*1.8, color)
+            }
+            draw(.Line(x+side*19.0, 87.0, x+side*11.0, 118.0), 17.0, p.trim)
+            draw(.Line(x+side*19.0, 87.0, x+side*11.0, 117.0), 15.0, p.body)
+            draw(.Line(x+side*22.0, 87.0, x+side*15.0, 115.0), 1.4, p.light)
+            draw(.Line(x+side*19.0, 70.0, x+side*18.0, 82.0), 5.5, 0x626669)
+            draw(.Line(x+side*18.0, 70.0, x+side*17.0, 82.0), 2.0, 0xd3d5d5)
+            draw(.Line(x+side*15.0, 97.0, x+side*13.0, 105.0), 2.4, p.trim)
+        }
+        return
+    }
+    let far = 83.0-turn*21.0
+    let near = 83.0+turn*14.0
+    let tilt = turn*0.52
+    oval(draw, far-turn*7.0, 104.0, 21.0, 27.0, tilt, p.trim)
+    oval(draw, far-turn*6.0, 103.0, 21.0, 27.0, tilt, p.shade)
+    oval(draw, far, 102.0, 23.5, 31.0, tilt, p.trim)
+    oval(draw, far, 101.0, 23.5, 30.5, tilt, p.shade)
+    oval(draw, far, 99.0, 22.5, 29.0, tilt, p.body)
+    oval(draw, far, 97.0, 21.0, 26.5, tilt, mix(p.body,p.light,38))
+    oval(draw, far+turn*2.0, 101.0, 15.5, 21.0, tilt, p.shade)
+    oval(draw, far+turn*2.0, 102.0, 14.0, 19.5, tilt, p.trim)
+    oval(draw, far+turn*3.0, 105.0, 12.0, 16.0, tilt, mix(p.trim,p.shade,58))
+    oval(draw, far+turn*2.0, 108.0, 10.0, 12.5, tilt, p.shade)
+    for i in 0..3 { dot(draw, far+turn*(i.to_f32()*2.0-3.0), 105.0+i.to_f32()*2.0, 1.3, p.trim) }
+    oval(draw, near, 102.0, 24.5, 32.0, -tilt, p.trim)
+    oval(draw, near, 101.0, 24.0, 31.5, -tilt, p.shade)
+    oval(draw, near+turn, 99.0, 23.5, 30.0, -tilt, p.body)
+    oval(draw, near+turn*2.0, 97.0, 22.0, 28.0, -tilt, mix(p.body,p.light,30))
+    let cx = near+turn*14.0
+    oval(draw, cx-turn*3.0, 107.0, 20.5, 24.0, -tilt, p.trim)
+    oval(draw, cx, 107.0, 20.5, 24.0, -tilt, p.light)
+    oval(draw, cx+turn, 108.0, 20.0, 23.5, -tilt, p.shade)
+    oval(draw, cx+turn, 106.0, 19.5, 22.0, -tilt, p.body)
+    oval(draw, cx+turn, 104.0, 18.0, 20.0, -tilt, mix(p.body,p.light,18))
+    dot(draw, cx-turn*15.0, 99.0, 2.2, p.trim)
+    draw(.Line(cx+turn*7.0, 70.0, cx+turn*6.0, 85.0), 6.0, 0x616669)
+    draw(.Line(cx+turn*6.0, 70.0, cx+turn*5.0, 85.0), 2.4, 0xced0cd)
+}

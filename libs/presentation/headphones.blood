@@ -1,0 +1,116 @@
+namespace visuals
+
+// The hinge is above the outside edge of the pad. In three-quarter view the
+// far pad hides its shell, and the near shell hides most of its pad.
+priv fn headphones(draw: (Path, f32, u32) -> (), id: str, finish: Paint, turn: f32) {
+    let cmf = id == "B175"
+    let front = turn == 0.0
+    let accent = id == "B186" && (finish.body == swatch(.Yellow) || finish.body == swatch(.Pink))
+    let p = if accent { paint(.White) } else { finish }
+    let radius = if front { 50.0f32 } else if cmf { 31.0 } else { 23.0 }
+    let pad = if cmf { p.shade } else { 0x17171a }
+    let span = if front { 0.0f32 } else { 4.0 }
+    let width = if front { 9.0f32 } else { 15.0 }
+    // Paint both halves of each layer together to avoid a cap at the crown.
+    for layer in 0..5 {
+        for side in [-1.0f32,1.0f32] {
+            let x = 83.0+side*radius
+            let edge = x+side*span
+            if layer == 0 { draw(.Quad(83.0, 16.0, x-side*3.0, 16.0, x, 71.0), width+2.0, pad) }
+            if layer == 1 { draw(.Quad(83.0, 11.0, x, 11.0, edge, 69.0), width+1.1, p.trim) }
+            if layer == 2 { draw(.Quad(83.0, 11.0, x, 11.0, edge, 69.0), width, mix(p.body,p.shade,36)) }
+            if layer == 3 { draw(.Quad(83.0, 9.5, x, 9.5, edge+side, 68.0), width-3.0, p.body) }
+            if layer == 4 { draw(.Quad(83.0, 7.0, x, 7.0, edge+side*2.0, 67.0), 1.15, p.light) }
+        }
+    }
+    for side in [-1.0f32,1.0f32] {
+        let edge = 83.0+side*(radius+span)
+        if !cmf {
+            let shoulder = 83.0+(radius*0.81+span*0.35)*side
+            draw(.Quad(shoulder, 31.0, edge, 50.0, edge, 66.0), width+1.6, p.shade)
+            draw(.Quad(shoulder, 31.0, edge, 50.0, edge, 66.0), width, if side*turn < 0.0 { mix(p.body,p.shade,57) } else { p.body })
+            draw(.Quad(shoulder-side*width*0.35, 30.0, edge-side*width*0.35, 50.0, edge-side*width*0.35, 65.0), 1.1, p.light)
+            draw(.Line(shoulder-1.4, 31.0, shoulder+1.4, 31.0), 0.95, p.trim)
+            dot(draw, edge-2.0, 64.0, 1.3, p.trim)
+            dot(draw, edge+2.0, 64.0, 1.3, p.trim)
+        }
+        draw(.Line(edge, 70.0, edge-side*1.0, 81.0), 5.0, 0x27292e)
+        draw(.Line(edge-1.0, 70.0, edge-side*1.0-1.0, 81.0), 1.4, 0xa2a4a6)
+    }
+    if cmf { cmf_cups(draw, p, turn); return }
+    for order in [-1.0f32,1.0f32] {
+        let side = if turn < 0.0 { -order } else { order }
+        let far = side*turn < 0.0
+        let x = 83.0+side*(if front { 45.0 } else { 20.0 })
+        let lean = -side*0.25
+        let pad_x = x-side*(if front { 15.0 } else { 8.0 })
+        let pad_w = if front { 23.0f32 } else { 46.0 }
+        let trim = 0x0c0c0fu32
+        if far {
+            slab(draw, x+side*2.0, 104.0, 45.0, 60.0, 15.0, lean, p.trim)
+            slab(draw, x+side*1.5, 103.0, 44.0, 59.0, 15.0, lean, p.shade)
+            draw(.Line(x+side*24.0, 95.0, x+side*18.5, 117.0), 1.0, p.light)
+            dot(draw, x+side*20.0, 85.0, 2.0, p.trim)
+        }
+        slab(draw, pad_x, 101.0, pad_w, 57.0, 22.0, lean, trim)
+        slab(draw, pad_x, 100.0, pad_w-1.0, 55.0, 21.0, lean, pad)
+        for i in 0..5 {
+            let inset = i.to_f32()
+            let color = mix(pad,0x343437,16+i.to_u32()*14)
+            slab(draw, pad_x-side*inset*0.4, 99.5-inset*0.5, pad_w-2.0-inset*1.5, 54.0-inset*1.8, 20.0, lean, color)
+        }
+        if far {
+            slab(draw, pad_x-side*2.0, 101.0, 31.0, 40.0, 15.0, lean, pad)
+            slab(draw, pad_x-side*2.0, 101.0, 27.0, 36.0, 13.0, lean, trim)
+            slab(draw, pad_x-side*3.0, 103.0, 20.0, 28.0, 10.0, lean, if accent { finish.shade } else { 0x070709 })
+        } else if front {
+            slab(draw, x, 103.0, 15.0, 60.0, 7.0, lean, p.trim)
+            slab(draw, x+side, 102.0, 13.0, 58.0, 6.5, lean, p.body)
+            slab(draw, x+side*5.0, 103.0, 5.0, 51.0, 2.5, lean, finish.shade)
+            slab(draw, x+side*6.0, 102.0, 3.0, 47.0, 1.5, lean, finish.body)
+            draw(.Line(x+side*1.0, 91.0, x, 95.0), 2.4, p.trim)
+            dot(draw, x-side*4.0, 117.0, 2.4, if side > 0.0 { 0xef3b28 } else { p.trim })
+        } else { shell(draw, id, x, side, p, finish) }
+    }
+}
+
+priv fn shell(draw: (Path, f32, u32) -> (), id: str, x: f32, side: f32, p: Paint, finish: Paint) {
+    let lean = -side*0.25
+    let alloy = mix(p.body, p.trim, 42)
+    slab(draw, x-3.0*side, 104.0, 49.0, 60.0, 15.0, lean, mix(p.shade,0x191a1d,42))
+    slab(draw, x-2.5*side, 103.0, 48.0, 59.0, 14.0, lean, p.light)
+    slab(draw, x, 103.0, 48.0, 59.0, 14.0, lean, p.trim)
+    slab(draw, x, 102.0, 47.0, 57.0, 14.0, lean, alloy)
+    slab(draw, x, 100.0, 46.0, 53.0, 13.0, lean, mix(alloy,p.light,20))
+    draw(.Quad(x-18.0*side, 88.0, x-14.0*side, 73.0, x+3.0*side, 75.0), 0.9, p.light)
+    draw(.Line(x+7.0*side, 70.0, x+5.0*side, 85.0), 5.5, 0x27282b)
+    draw(.Line(x+5.5*side, 71.0, x+3.5*side, 84.0), 1.0, 0x89898b)
+    dot(draw, x+19.0*side, 84.0, 4.4, p.shade)
+    dot(draw, x+19.0*side, 83.5, 3.5, if id == "B186" { 0x17181c } else { p.light })
+    let cx = x+3.0*side
+    let face = if id == "B192" { paint(.Black) } else { finish }
+    slab(draw, cx, 109.0, 39.0, 47.0, 18.0, lean, 0x26272a)
+    slab(draw, cx, 108.0, 38.0, 46.0, 17.5, lean, face.shade)
+    slab(draw, cx+side, 107.0, 37.0, 45.0, 17.0, lean, face.body)
+    draw(.Quad(cx-14.0*side, 101.0, cx-10.0*side, 85.0, cx+6.0*side, 86.0), 1.1, face.light)
+    if id == "B192" {
+        slab(draw, cx+side, 109.0, 32.0, 39.0, 15.0, lean, 0x090a0d)
+        dot(draw, cx+side, 108.0, 25.0, 0x1f2125)
+        dot(draw, cx+side, 108.0, 17.0, 0x101115)
+        draw(.Arc(cx+side, 108.0, 12.0, 3.6, 5.45), 0.7, 0x3c3e42)
+        draw(.Line(cx+12.0*side, 113.0, cx+15.0*side, 113.0), 2.3, 0xd52d21)
+    } else if id == "B170" {
+        slab(draw, cx+side, 108.0, 32.0, 40.0, 15.0, lean, mix(face.body,face.shade,24))
+        for sign in [-1.0f32,1.0f32] {
+            let a = cx+side-sign*side*1.5
+            dot(draw, a, 108.0+sign*6.0, 8.9, p.trim)
+            dot(draw, a, 108.0+sign*6.0, 8.0, p.shade)
+            for i in 0..3 { dot(draw, cx+(i.to_f32()*4.0-3.0-sign*4.0)*side, 108.0+sign*14.0, 1.3, p.trim) }
+        }
+        draw(.Line(cx-14.0*side, 105.0, cx-12.0*side, 105.0), 2.0, 0xe63a2c)
+    } else {
+        draw(.Line(cx+11.0*side, 104.0, cx+10.0*side, 108.0), 0.8, face.trim)
+        dot(draw, cx-6.0*side, 122.0, 1.7, face.trim)
+    }
+    draw(.Line(x-22.0*side, 95.0, x-23.0*side, 99.0), 1.6, 0x434449)
+}

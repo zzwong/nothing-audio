@@ -9,6 +9,13 @@ pub enum Path {
     Quad(f32, f32, f32, f32, f32, f32)
 }
 
+// A three-quarter view shows both the cushion and the outer shell. Straight
+// on, only the narrow edge of either shell is visible.
+pub fn initial(model: str) -> Display {
+    if headset.product(model) is .Some(p) && p.shape == .Headset { return Display { angle: 1 } }
+    Display {}
+}
+
 pub fn product(model: str, view: Display, draw: (Path, f32, u32) -> ()) {
     let profile = headset.product(model) ?? return
     let id = design(model)
@@ -23,82 +30,71 @@ pub fn product(model: str, view: Display, draw: (Path, f32, u32) -> ()) {
     }
 }
 
-// Rounded cases and earcups built out of a stroked center and flat sides.
-priv fn box(draw: (Path, f32, u32) -> (), x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
-    let left = x-w/2.0+r
-    let right = x+w/2.0-r
-    let top = y-h/2.0+r
-    let bottom = y+h/2.0-r
-    // Straight side strokes cover the scallops between horizontal caps.
-    draw(.Line(left, top, left, bottom+0.01), r*2.0, color)
-    draw(.Line(right, top, right, bottom+0.01), r*2.0, color)
-    let n = ((h-2.0*r)/r).to_u64()+1
+priv fn dot(draw: (Path, f32, u32) -> (), x: f32, y: f32, diameter: f32, color: u32) {
+    draw(.Line(x, y, x+0.01, y), diameter, color)
+}
+
+// Interpolate channels separately to keep specular highlights in the finish.
+priv fn mix(a: u32, b: u32, amount: u32) -> u32 {
+    let result = 0u32
+    for shift in [0u32,8,16] {
+        let channel = (((a >> shift) & 255)*(100-amount) + ((b >> shift) & 255)*amount)/100
+        result = result | (channel << shift)
+    }
+    result
+}
+
+// Project the four rounded corners along a common lean. Use horizontal
+// spans for the interior and continuous edges for clean silhouettes.
+priv fn slab(draw: (Path, f32, u32) -> (), x: f32, y: f32, w: f32, h: f32, radius: f32, lean: f32, color: u32) {
+    let r = if radius*2.0 > w { w*0.5 } else if radius*2.0 > h { h*0.5 } else { radius }
+    let dx = w*0.5-r
+    let dy = h*0.5-r
+    if dx < 0.01 {
+        draw(.Line(x-lean*dy, y-dy, x+lean*dy, y+dy+0.01), r*2.0, color)
+        return
+    }
+    if dy < 0.01 {
+        draw(.Line(x-dx, y, x+dx, y), r*2.0, color)
+        return
+    }
+    for side in [-1.0f32,1.0f32] {
+        let edge = x+side*dx
+        draw(.Line(edge-lean*dy, y-dy, edge+lean*dy, y+dy), r*2.0, color)
+    }
+    let n = (dy/r).to_u64()+1
     for i in 0..n+1 {
-        let yy = top+(bottom-top)*i.to_f32()/n.to_f32()
-        draw(.Line(left, yy, right+0.01, yy), r*2.0, color)
+        let t = dy*(2.0*i.to_f32()/n.to_f32()-1.0)
+        draw(.Line(x-dx+lean*t, y+t, x+dx+lean*t, y+t), r*2.0, color)
     }
 }
 
-priv fn headphones(draw: (Path, f32, u32) -> (), id: str, p: Paint, turn: f32) {
-    let cmf = id == "B175"
-    let pro = id == "B192"
-    let a = id == "B186"
-    let cx = 83.0-turn*7.0
-    let r = 54.0-turn.abs()*12.0
-    let pad: u32 = if cmf { p.shade } else if a { 0x414146 } else { 0x1a1b1e }
-    draw(.Arc(cx, 72.0, r, 3.04, 6.38), 16.0, p.trim)
-    draw(.Arc(cx, 72.0, r, 3.04, 6.38), 14.0, p.body)
-    draw(.Arc(cx, 72.0, r+4.0, 3.22, 6.16), 2.0, p.light)
-    draw(.Arc(cx, 72.0, r-6.0, 3.71, 5.71), 7.0, pad)
-    for order in [-1.0f32, 1.0f32] {
-        let side = if turn < 0.0 { -order } else { order }
-        let near = side*turn
-        let rail = cx+side*r
-        let x = rail-side*4.0+turn*7.0
-        let y = 99.0+near*2.0
-        let w = if near > 0.0 { 52.0f32 } else if near < 0.0 { 18.0 } else { 29.0 }
-        draw(.Line(rail, 57.0, rail, 89.0), 11.0, p.shade)
-        draw(.Line(rail, 61.0, rail, 85.0), 7.0, if cmf { 0x95989c } else { p.body })
-        draw(.Line(rail-side*2.0, 60.0, rail-side*2.0, 84.0), 1.3, p.light)
-        draw(.Line(x-side*13.0, y-14.0, x-side*21.0, y+14.0), 27.0, pad)
-        draw(.Line(x-side*17.0, y-13.0, x-side*24.0, y+12.0), 12.0, if cmf { p.body } else { 0x353638 })
-        if cmf {
-            draw(.Line(x, y-5.0, x+0.1, y+6.0), w+5.0, p.shade)
-            draw(.Line(x, y-5.0, x+0.1, y+4.0), w+1.0, p.body)
-            draw(.Arc(x, y, w*0.43, 3.8, 5.4), 1.5, p.light)
-            draw(.Line(x+side*7.0, y+6.0, x+side*7.0, y+14.0), 3.5, p.trim)
-        } else {
-            box(draw, x, y, w+5.0, 61.0, 10.0, p.trim)
-            box(draw, x, y-1.0, w+2.0, 58.0, 9.0, p.body)
-            let face = x+side*2.0
-            box(draw, face, y, w-4.0, 51.0, 7.0, if a { p.light } else { p.shade })
-            if !a {
-                box(draw, face, y, w-6.0, 48.0, 6.0, if pro { 0x16171a } else { p.body })
-                let rr = if near > 0.0 { 14.0f32 } else if near < 0.0 { 4.0 } else { 8.0 }
-                draw(.Arc(face, y, rr, 0.0, 6.27), 1.4, if pro { 0x36383d } else { p.shade })
-                draw(.Line(face, y-3.0, face, y+3.0), rr*0.85, if pro { 0x090a0e } else { p.shade })
-                for j in [-1.0f32,1.0f32] { draw(.Line(face, y+18.0*j, face+0.1, y+18.0*j), 3.0, p.trim) }
-            }
-            draw(.Line(x-w*0.32, y-16.0, x-w*0.32, y+5.0), 1.3, p.light)
-            draw(.Line(x+side*w*0.39, y+4.0, x+side*w*0.39, y+8.0), 3.0, if side > 0.0 { 0xe73523 } else { p.trim })
-        }
-    }
+priv fn box(draw: (Path, f32, u32) -> (), x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
+    slab(draw, x, y, w, h, r, 0.0, color)
 }
 
 priv fn neckband(draw: (Path, f32, u32) -> (), p: Paint, turn: f32) {
-    let cx = 83.0+turn*10.0
-    draw(.Arc(cx, 61.0, 46.0, 3.14, 6.29), 6.0, p.shade)
-    for sign in [-1.0f32, 1.0f32] {
-        let x = cx+sign*46.0
-        let end = x-sign*10.0-turn*17.0
-        draw(.Line(x, 61.0, end, 111.0), 14.0, p.shade)
-        draw(.Line(x, 61.0, end, 109.0), 11.0, p.body)
-        draw(.Quad(end, 114.0, end-sign*42.0, 148.0, x-sign*30.0, 65.0), 2.2, p.trim)
-        draw(.Line(x-sign*25.0, 63.0, x-sign*34.0, 63.0), 13.0, p.body)
-        draw(.Line(x-sign*35.0, 63.0, x-sign*38.0, 63.0), 9.0, p.shade)
-        if sign > 0.0 {
-            draw(.Line(x, 65.0, x+0.1, 65.0), 16.0, p.trim)
-            draw(.Line(x, 65.0, x+0.1, 65.0), 13.0, 0xa8a8a8)
+    // The two fine leads loop back up from the ends of the broad neck strap.
+    let cx = 62.0+turn*9.0
+    for side in [-1.0f32, 1.0f32] {
+        let x = cx+side*36.0
+        let end = x+24.0-side*13.0-turn*12.0
+        let ear = 131.0+side*10.0+turn*6.0
+        let top = 20.0+side*5.0
+        draw(.Quad(end, 109.0, ear+18.0, 164.0, ear, top), 1.65, p.trim)
+        draw(.Line(ear, top+10.0, ear, top), 3.0, p.shade)
+        draw(.Line(ear, top, ear-side*4.0, top-1.0), 10.0, p.trim)
+        dot(draw, ear-side*6.0, top-1.0, 8.0, p.body)
+        dot(draw, ear-side*8.0, top-2.0, 3.0, p.light)
+        draw(.Quad(x+6.0, 78.0, x-side*11.0, 38.0, cx-5.0, 38.0), 3.7, p.shade)
+        draw(.Quad(x+6.0, 78.0, x-side*11.0, 39.0, cx-5.0, 39.0), 1.0, p.light)
+        draw(.Line(x+3.0, 71.0, end, 109.0), 10.5, p.trim)
+        draw(.Line(x+3.0, 71.0, end, 108.0), 8.4, p.body)
+        draw(.Line(x+2.0, 70.0, end-2.0, 107.0), 1.3, p.light)
+        if side < 0.0 {
+            dot(draw, x+3.0, 71.0, 12.0, p.trim)
+            dot(draw, x+3.0, 70.5, 10.0, 0x939497)
+            draw(.Arc(x+3.0, 70.5, 4.0, 3.6, 5.4), 1.0, 0xe4e5e6)
         }
     }
 }

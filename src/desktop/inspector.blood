@@ -9,7 +9,7 @@ priv fn inspect(mut d: Desktop, action: Inspect) {
     let p = headset.product(id) ?? return
     if action is .Open {
         d.picker = .None
-        if d.illustrated != id { d.look = visuals.Display {}; d.illustrated = id.clone() }
+        if d.illustrated != id { d.look = visuals.initial(id); d.illustrated = id.clone() }
         d.inspecting = true
         return
     }

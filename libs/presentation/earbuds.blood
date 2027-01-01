@@ -1,19 +1,38 @@
 namespace visuals
 
-priv fn bud(draw: (Path, f32, u32) -> (), p: Paint, x: f32, y: f32, side: f32, dx: f32, length: f32, cmf: bool, tip: bool) {
-    if tip {
-        draw(.Line(x-side*8.0, y+3.0, x-side*14.0, y+6.0), 12.0, p.shade)
-        draw(.Line(x-side*11.0, y+1.0, x-side*15.0, y+4.0), 9.0, p.body)
+// A small highlight offset toward the light keeps the bulb distinct from
+// the molded recess even when the bud and its case share a finish.
+priv fn bulb(draw: (Path, f32, u32) -> (), p: Paint, x: f32, y: f32, size: f32) {
+    dot(draw, x, y, size, mix(p.shade,0x000000,30))
+    for i in 0..8 {
+        let t = i.to_f32()/8.0
+        let color = if i < 4 { mix(p.shade,p.body,i.to_u32()*25) } else { mix(p.body,p.light,(i.to_u32()-4)*21) }
+        dot(draw, x+t*size*0.14, y-t*size*0.21, size*(0.96-t*0.7), color)
     }
-    draw(.Line(x, y, x+side*5.0, y+1.0), 24.0, p.shade)
-    draw(.Line(x, y-1.0, x+side*5.0, y), 21.0, p.body)
-    draw(.Line(x-side*3.0, y-7.0, x+side*2.0, y-7.0), 3.0, p.light)
-    let a = x+side*6.0
-    draw(.Line(a, y+2.0, a+dx, y+length), 13.0, if cmf { p.shade } else { 0x71747b })
-    draw(.Line(a, y+2.0, a+dx, y+length), 10.5, if cmf { p.body } else { 0x24262b })
-    draw(.Line(a-3.0, y+3.0, a+dx-3.0, y+length), 1.4, if cmf { p.light } else { 0xa4a7ae })
-    draw(.Line(a, y+1.0, a+0.1, y+1.0), 7.0, if cmf { p.shade } else { 0x111214 })
-    if !cmf { draw(.Line(a, y+1.0, a+0.1, y+1.0), 3.7, if side > 0.0 { 0xf3412d } else { 0xfaf9f7 }) }
+    dot(draw, x+size*0.15, y-size*0.23, size*0.09, p.light)
+}
+
+priv fn stem(draw: (Path, f32, u32) -> (), p: Paint, x: f32, y: f32, dx: f32, dy: f32, cmf: bool, right: bool) {
+    let end_x = x+dx
+    let end_y = y+dy
+    let color: u32 = if cmf { p.body } else { 0x17181b }
+    let rim: u32 = if cmf { p.shade } else { 0x797c82 }
+    let light: u32 = if cmf { p.light } else { 0xbbbfc4 }
+    draw(.Line(x, y+1.0, end_x, end_y+1.0), 12.0, mix(rim,0x08090b,52))
+    draw(.Line(x, y, end_x, end_y), 11.6, rim)
+    draw(.Line(x, y-0.6, end_x, end_y-0.6), 10.2, mix(color,light,24))
+    draw(.Line(x, y+0.4, end_x, end_y+0.4), 8.5, color)
+    let nx = dy*0.13
+    let ny = -dx*0.13
+    draw(.Line(x+nx, y+ny, end_x+nx, end_y+ny), 0.7, light)
+    if !cmf {
+        draw(.Line(x-nx, y-ny, end_x-nx, end_y-ny), 0.65, 0x777a7e)
+        dot(draw, x, y, 7.5, 0x090a0d)
+        dot(draw, x, y, 3.5, if right { 0xff3e2d } else { 0xebece7 })
+        draw(.Line(x+dx*0.38, y+dy*0.38, x+dx*0.66, y+dy*0.66), 1.0, 0x505256)
+    }
+    dot(draw, end_x, end_y, 2.0, rim)
+    dot(draw, end_x, end_y, 0.85, light)
 }
 
 priv fn earbuds(draw: (Path, f32, u32) -> (), id: str, cmf: bool, p: Paint, turn: f32, closed: bool) {
@@ -21,96 +40,89 @@ priv fn earbuds(draw: (Path, f32, u32) -> (), id: str, cmf: bool, p: Paint, turn
     let wide = id == "B162" || id == "B190"
     let metal = id == "B173"
     let diagonal = !wide && !round && id != "B168"
-    let w = (if wide { 129.0f32 } else if round { 100.0 } else if id == "B181" { 116.0 } else { 105.0 })-turn.abs()*17.0
-    let h = if wide { 82.0f32 } else { 100.0 }
-    let r = if round { w*0.48 } else if id == "B190" { 23.0f32 } else { 17.0 }
-    let y = if closed { 70.0f32 } else { 81.0 }
-    let x = 83.0+turn*5.0
-    let base: u32 = if cmf { p.shade } else { 0x96999e }
+    let w = (if wide { 138.0f32 } else if round { 106.0 } else if id == "B181" { 112.0 } else { 104.0 })-turn.abs()*12.0
+    let h = if wide { 94.0f32 } else if round && !closed { 79.0 } else { 102.0 }
+    let r = if round { h*0.5 } else if id == "B190" { 27.0 } else { 20.0 }
+    let y = if closed { 70.0f32 } else if round { 92.0 } else { 81.0 }
+    let x = 83.0+turn*4.0
+    let base: u32 = if cmf { p.shade } else { 0x929599 }
     let dial: u32 = if id == "B193" {
         if p.body == swatch(.White) { 0xff6420 } else if p.body == swatch(.DarkBlue) { 0x02d1d1 } else { 0x16181a }
     } else if id == "B168" { 0xbfc1c3 } else { p.light }
-    if !closed {
-        let lid = y-h/2.0-12.0
-        let curve = if round { 9.0f32 } else { 5.0 }
-        box(draw, x-turn*5.0, lid, w, 19.0, curve, base)
-        box(draw, x-turn*5.0, lid-1.0, w-2.0, 15.0, curve-2.0, if cmf { p.body } else { 0xd7dadd })
+    let top = y-h*0.5
+    if !closed && round {
+        box(draw, x, 34.0, w-3.0, 53.0, 26.0, p.trim)
+        box(draw, x, 33.0, w-5.0, 49.0, 24.0, p.body)
+        box(draw, x, 39.0, w-9.0, 36.0, 18.0, p.shade)
+        box(draw, x, 40.0, w-13.0, 31.0, 15.0, p.trim)
+        draw(.Quad(x-37.0, 25.0, x, 13.0, x+37.0, 25.0), 1.2, p.light)
+    } else if !closed {
+        let lid = top-11.0
+        let lx = x-turn*5.0
+        let glass = if cmf { p.body } else if p.body == swatch(.Black) { 0x4b4e53 } else { 0xd9dcde }
+        box(draw, lx, lid, w+1.0, 22.0, 5.0, base)
+        box(draw, lx, lid-0.4, w-1.0, 20.0, 4.5, glass)
+        box(draw, lx, lid-3.0, w-6.0, 13.0, 4.0, mix(glass,0xffffff,14))
+        if !cmf {
+            draw(.Line(lx-w*0.48, lid-1.0, lx+w*0.48, lid-1.0), 2.5, 0x696d72)
+            draw(.Line(lx-w*0.47, lid+1.0, lx+w*0.47, lid+1.0), 1.4, 0xf9fafb)
+            draw(.Line(lx-w*0.42, lid+6.0, lx+w*0.42, lid+6.0), 1.1, 0x93999f)
+        }
         if id == "B193" || id == "B168" || id == "B172" {
-            draw(.Line(x-w*0.36, lid-3.0, x-w*0.17, lid-3.0), 10.0, dial)
+            draw(.Line(lx-w*0.36, lid-3.0, lx-w*0.17, lid-3.0), 10.0, dial)
         }
-        draw(.Line(x-w*0.37, lid-6.0, x+w*0.32, lid-6.0), 2.0, if cmf { p.light } else { 0xffffff })
-        draw(.Line(x-15.0, lid+9.0, x+15.0, lid+9.0), 7.0, base)
+        draw(.Line(lx-w*0.41, lid-9.0, lx+w*0.39, lid-9.0), 1.0, mix(glass,0xffffff,55))
     }
-    box(draw, x-turn*7.0, y+2.0, w, h, r, base)
+    let inner: u32 = if metal { 0xa7abb1 } else if id == "B155" { mix(p.body,p.light,46) } else { p.body }
+    box(draw, x-turn*7.0, y+2.0, w, h, r, mix(base,0x111214,30))
     box(draw, x, y, w, h, r, if cmf { p.shade } else { 0xb1b6bd })
-    box(draw, x, y-1.0, w-3.0, h-4.0, r-2.0, if cmf { p.body } else { 0xedeff0 })
-    let inner: u32 = if metal { 0x999da5 } else if id == "B155" { p.light } else { p.body }
-    if !cmf {
-        box(draw, x, y, w-11.0, h-12.0, r-4.0, p.shade)
-        box(draw, x, y-1.0, w-14.0, h-15.0, r-5.0, inner)
-    }
-    if !closed {
+    box(draw, x, y-1.0, w-2.0, h-3.0, r-1.0, mix(inner,0xffffff,22))
+    let inset = if wide { 8.0f32 } else { 3.0 }
+    box(draw, x, y, w-inset, h-inset, r-2.0, inner)
+    // Nothing's transparent lid leaves the buds visible when shut.
+    if !closed || !cmf {
+        let hinge = x-(if wide || round { 0.0 } else { w*0.13 })
+        draw(.Line(hinge-10.0, top+1.0, hinge+10.0, top+1.0), 7.0, base)
+        draw(.Line(hinge-10.0, top, hinge+10.0, top), 4.5, mix(base,0xffffff,25))
         for side in [-1.0f32,1.0f32] {
-            let bx = x+side*(w*0.24)
-            let by = y+(if diagonal { -side*24.0 } else { -13.0 })
-            let dx = if diagonal { -side*21.0 } else { -side*4.0 }
-            let stem = if id == "B181" { 26.0f32 } else if id == "B155" { 20.0 } else if wide { 29.0 } else { 22.0 }
-            let length = if diagonal { side*stem } else { stem }
-            draw(.Line(bx, by+2.0, bx+dx*0.7, by+length*0.85), 31.0, if metal { 0x696d75 } else if cmf { p.trim } else { p.shade })
-            bud(draw, p, bx, by, side, dx+turn*4.0, length, cmf, true)
+            let bx = x+side*w*(if diagonal { 0.28 } else if round { 0.23 } else { 0.29 })
+            let by = y+(if diagonal { -side*24.5 } else { -12.0 })
+            let sx = bx-side*(if diagonal { 14.0 } else { w*0.14 })
+            let sy = by+(if diagonal { side*12.0 } else { 0.0 })
+            let dx = if diagonal { 21.5+turn*1.5 } else { side*1.0+turn*4.0 }
+            let length = if id == "B181" { 23.0f32 } else if id == "B155" { 18.0 } else if wide { 33.0 } else { 21.0 }
+            let shadow = mix(inner,0x050608,if p.body == swatch(.White) { 18 } else { 35 })
+            draw(.Line(bx, by, sx, sy), 33.0, shadow)
+            draw(.Line(sx, sy+2.0, sx+dx, sy+length+2.0), 15.5, shadow)
+            let tip = if diagonal { side*8.0 } else { 6.0f32 }
+            draw(.Line(bx+side*2.0, by, bx+side*9.0, by-tip), 18.0, p.shade)
+            draw(.Line(bx+side*5.0, by-tip, bx+side*9.0, by-tip), 14.0, p.body)
+            bulb(draw, p, bx, by, 30.0)
+            draw(.Line(bx-side*5.0, by+tip*0.55, sx, sy), 16.0, if cmf { p.shade } else { 0x2b2c30 })
+            stem(draw, p, sx, sy, dx, length, cmf, side > 0.0)
         }
-        if metal { draw(.Line(x-8.0, y+38.0, x+8.0, y+38.0), 4.0, 0x36383b) }
-    } else if cmf && !round {
+        if metal { draw(.Line(x-8.0, y+46.0, x+8.0, y+46.0), 3.0, 0x36383b) }
+    }
+    if closed && cmf && !round {
         let knob = x-w*0.28
         let radius = if id == "B172" { 17.0f32 } else { 14.0 }
-        draw(.Line(knob, y-27.0, knob+0.1, y-27.0), radius*2.0, p.shade)
-        draw(.Line(knob, y-28.0, knob+0.1, y-28.0), radius*1.8, dial)
+        dot(draw, knob, y-27.0, radius*2.0, p.shade)
+        dot(draw, knob, y-28.0, radius*1.8, dial)
         draw(.Arc(knob, y-28.0, radius*0.78, 3.35, 5.5), 1.4, 0xeff0ef)
-    } else if !cmf {
-        draw(.Arc(x, y, 14.0, 0.0, 6.27), 1.5, p.shade)
-        draw(.Line(x-w*0.35, y-30.0, x+w*0.12, y+25.0), 2.0, p.light)
-    }
-    if !round && cmf { draw(.Arc(x+w*0.3, y+31.0, 6.0, 0.0, 6.27), 1.0, p.shade) }
-    draw(.Line(x-1.0, y+h*0.43, x+1.0, y+h*0.43), 2.5, if cmf { 0xfbfbf8 } else { 0x383a3e })
-}
-
-priv fn stick(draw: (Path, f32, u32) -> (), p: Paint, turn: f32, closed: bool) {
-    let y = if closed { 70.0f32 } else { 109.0 }
-    if !closed {
-        for side in [-1.0f32,1.0f32] { bud(draw, p, 83.0+side*29.0, 31.0, side, turn*8.0, 36.0, false, false) }
-    }
-    draw(.Line(25.0, y, 141.0, y), 33.0, 0x939599)
-    draw(.Line(25.0, y, 141.0, y), 30.0, 0xfafafa)
-    draw(.Line(26.0, y, 128.0, y), 24.0, 0xccced1)
-    draw(.Line(24.0, y-8.0, 125.0, y-8.0), 3.0, 0xffffff)
-    let seam = 138.0+turn*6.0
-    draw(.Line(seam, y-10.0, seam, y+10.0), 6.0, 0xe33a22)
-    draw(.Line(16.0+turn*4.0, y-7.0, 16.0+turn*4.0, y+7.0), 2.0, 0x96989c)
-}
-
-priv fn open_buds(draw: (Path, f32, u32) -> (), clip: bool, p: Paint, turn: f32, closed: bool) {
-    let w = if clip { 106.0f32 } else { 151.0 }
-    let h = if clip { 76.0f32 } else { 55.0 }
-    let y = if closed { 70.0f32 } else { 84.0 }
-    if !closed {
-        let lid = y-h*0.5-13.0
-        draw(.Line(94.0-w*0.5, lid, 72.0+w*0.5, lid), 20.0, p.shade)
-        draw(.Line(94.0-w*0.5, lid, 72.0+w*0.5, lid), 16.0, p.light)
-    }
-    box(draw, 83.0-turn*4.0, y+2.0, w, h, 18.0, p.shade)
-    box(draw, 83.0, y, w-3.0, h-3.0, 17.0, p.body)
-    if !closed {
-        for side in [-1.0f32, 1.0f32] {
-            let x = 83.0 + side*w*0.25+turn*4.0
-            let r = if clip { 13.0f32 } else { 17.0 }
-            let start = if side > 0.0 { 3.95f32 } else { 0.81f32 }
-            draw(.Arc(x, y, r, start, start+4.72), 7.0, p.trim)
-            draw(.Arc(x, y, r, start, start+4.72), 4.5, p.light)
-            for sign in [-1.0f32, 1.0f32] {
-                let yy = y + sign*r*0.7
-                draw(.Line(x-side*r*0.7, yy, x-side*r*0.23, yy), 14.0, if clip { p.shade } else { 0x22252a })
-                draw(.Line(x-side*r*0.7, yy-2.0, x-side*r*0.23, yy-2.0), 3.0, if clip { p.light } else { 0x888b92 })
-            }
+    } else if closed && !cmf {
+        let glint = mix(inner,0xffffff,63)
+        draw(.Line(x-w*0.27, top+4.0, x+w*0.27, top+4.0), 1.4, glint)
+        draw(.Line(x-w*0.42, y-28.0, x+w*0.2, y+36.0), 1.4, glint)
+        draw(.Line(x-w*0.38, y-28.0, x+w*0.24, y+36.0), 0.5, glint)
+        if !wide && !metal {
+            draw(.Arc(x, y, 11.0, 0.0, 6.27), 1.2, p.shade)
+            draw(.Arc(x, y, 10.5, 3.6, 5.5), 0.9, glint)
         }
-    } else if clip { draw(.Line(116.0, y-17.0, 116.1, y-17.0), 25.0, p.light) }
+    } else if closed {
+        draw(.Arc(x, y, w*0.44, 3.4, 5.8), 1.4, p.light)
+        draw(.Arc(x, y, w*0.44, 0.6, 2.6), 1.2, p.shade)
+        draw(.Line(x-8.0, y, x+8.0, y), 2.0, p.trim)
+    }
+    if !round && cmf { draw(.Arc(x+w*0.3, y+31.0, 6.0, 0.0, 6.27), 0.7, p.shade) }
+    if !metal { dot(draw, x+(if diagonal { w*0.31 } else { 0.0 }), y+h*0.36, 1.75, if cmf { 0xfbfbf8 } else { 0x383a3e }) }
 }
