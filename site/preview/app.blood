@@ -14,20 +14,18 @@ pub struct State {
     pub bypass: bool = false
     player: Player = Player {}
     pub strength: headset.Anc = .High
-    pub draft: Vec<headset.Band> = []
-    pub selected: u64 = 4
+    pub editor: visuals.Editor = visuals.Editor {}
     drag: Option<Drag> = .None
 }
 
 @derive(Copy)
-priv enum Drag { Product(i32, f32, i32), Dial(i32, f32, i32), Band(i32, u64, headset.Band, f32, f32) }
-@derive(Copy)
-pub enum Parameter { Hz, Gain, Quality, Volume }
+priv enum Drag { Product(i32, f32, i32), Dial(i32, f32, i32), Band(i32, u64, f32, f32), Number(i32, visuals.Field, f32) }
 pub enum Msg {
     Search(str), Inspect(str), Close, Closed, Try, Color(u64), Turn(i32), Case, Part(u64), Rotate(web.PointerEvent),
-    Model(str), Setting(headset.Action), Mute, Bypass, Edit, Cancel, Apply, Flat, Playback(Transport),
-    Select(u64), Adjust(Parameter, i32), Nudge(u64, i32, i32),
-    Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), Move(web.PointerEvent), Release(i32)
+    Model(str), Setting(headset.Action), Mute, Bypass, Edit, Cancel, Apply, Playback(Transport),
+    Eq(visuals.EqAction), EqKey(visuals.EqAction), Volume(i32),
+    Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), GrabNumber(visuals.Field, web.PointerEvent),
+    Move(web.PointerEvent), Release(i32), Abort(i32)
 }
 
 priv fn init(move p: Props) -> State {
@@ -65,16 +63,19 @@ priv fn change(mut s: State, action: headset.Action) {
 
 priv fn clamp(n: i32, lo: i32, hi: i32) -> i32 { if n < lo { lo } else if n > hi { hi } else { n } }
 
-priv fn adjust(mut s: State, param: Parameter, value: i32) {
-    match param {
-        .Hz => visuals.adjust(mut s.draft, s.selected, .Frequency(value))
-        .Gain => visuals.adjust(mut s.draft, s.selected, .Gain(value))
-        .Quality => visuals.adjust(mut s.draft, s.selected, .Quality(value))
-        .Volume => s.volume = visuals.volume(value)
+priv fn finish_drag(mut s: State, pointer: i32, cancel: bool) {
+    match s.drag {
+        .Some(.Band(id, _, _, _)) | .Some(.Number(id, _, _)) if id == pointer => {
+            s.editor.update(if cancel { .CancelDrag } else { .Commit })
+            s.drag = .None
+        }
+        .Some(.Product(id, _, _)) | .Some(.Dial(id, _, _)) if id == pointer => s.drag = .None
+        _ => {}
     }
 }
 
 priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    if msg is .EqKey(_) { cmds.prevent_default() }
     match move msg {
         .Search(_) => {}
         .Inspect(id) => {
@@ -111,32 +112,39 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         .Bypass => s.bypass = !s.bypass
         .Playback(event) => playback(mut s.player, event)
         .Edit => if headset.available(.Apply, s.device) {
-            s.draft = s.device.bands.clone()
-            cmds.focus_target(.Select("#point-${s.selected}"), prevent_scroll: true)
+            s.editor = visuals.Editor.open(s.device.bands)
+            cmds.focus_target(.Select("#point-${s.editor.selected}"), prevent_scroll: true)
         }
-        .Cancel => { s.draft = []; cmds.focus_target(.Select("#edit"), prevent_scroll: true) }
-        .Apply => if headset.valid_curve(s.draft) && headset.available(.Apply, s.device) {
-            s.device.bands = std.mem.replace(mut s.draft, [])
+        .Cancel => {
+            s.drag = .None
+            s.editor = visuals.Editor {}
+            cmds.prevent_default()
+            cmds.focus_target(.Select("#edit"), prevent_scroll: true)
+        }
+        .Apply => if headset.valid_curve(s.editor.bands) && headset.available(.Apply, s.device) {
+            s.device.bands = std.mem.replace(mut s.editor.bands, [])
+            s.editor = visuals.Editor {}
+            s.drag = .None
             s.device.eq = .Some(.Advanced)
             cmds.focus_target(.Select("#edit"), prevent_scroll: true)
         }
-        .Flat => if !s.draft.is_empty() { s.draft = headset.flat_curve() }
-        .Select(i) => if i < s.draft.len() { s.selected = i }
-        .Adjust(param, value) => adjust(mut s, param, value)
-        .Nudge(i, dx, dy) => if i < s.draft.len() {
-            s.selected = i
-            cmds.prevent_default()
-            let band = s.draft[i]
-            adjust(mut s, .Hz, band.hz + dx)
-            adjust(mut s, .Gain, band.half_db + dy)
+        .Volume(n) => s.volume = visuals.volume(n)
+        .Eq(action) | .EqKey(action) => {
+            s.drag = .None
+            s.editor.update(action)
+            if action is .GraphKey(_, _) { cmds.focus_target(.Select("#point-${s.editor.selected}"), prevent_scroll: true) }
         }
-        .Grab(e) => if e.button == 0 {
+        .Grab(e) => if e.button == 0 && s.drag is .None {
             s.drag = .Some(.Dial(e.pointer_id, e.y, s.volume))
             cmds.set_pointer_capture(.Select("#level"), e.pointer_id)
         }
-        .GrabBand(i, e) => if e.button == 0 && i < s.draft.len() {
-            s.selected = i
-            s.drag = .Some(.Band(e.pointer_id, i, s.draft[i], e.x, e.y))
+        .GrabNumber(field, e) => if e.button == 0 && s.drag is .None && !s.editor.bands.is_empty() {
+            s.drag = .Some(.Number(e.pointer_id, field, e.y))
+            cmds.set_pointer_capture(.Select("#${field_id(field)}"), e.pointer_id)
+        }
+        .GrabBand(i, e) => if e.button == 0 && s.drag is .None && i < s.editor.bands.len() {
+            s.editor.update(.Select(i))
+            s.drag = .Some(.Band(e.pointer_id, i, e.x, e.y))
             cmds.set_pointer_capture(.Select("#plot"), e.pointer_id)
         }
         .Move(e) => match s.drag {
@@ -144,13 +152,18 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             .Some(.Dial(id, start, volume)) if e.pointer_id == id => {
                 s.volume = visuals.drag_volume(volume, e.y-start)
             }
-            .Some(.Band(id, i, start, x, y)) if e.pointer_id == id && i < s.draft.len() => {
-                s.selected = i
-                s.draft[i] = visuals.drag_band(s.draft, i, start, e.x-x, e.y-y, e.width, e.height)
+            .Some(.Band(id, i, x, y)) if e.pointer_id == id && i < s.editor.bands.len() => {
+                let band = visuals.drag_band(s.editor.bands, i, s.editor.bands[i], e.x-x, e.y-y, e.width, e.height)
+                s.editor.update(.Point(i, band))
+            }
+            .Some(.Number(id, field, y)) if e.pointer_id == id && !s.editor.bands.is_empty() => {
+                let n = s.editor.stepper(field).drag(e.y-y)
+                s.editor.update(.Preview(field, n))
             }
             _ => cmds.skip_draw()
         }
-        .Release(id) => if s.drag is .Some(.Product(active, _, _)) | .Some(.Dial(active, _, _)) | .Some(.Band(active, _, _, _, _)) && active == id { s.drag = .None }
+        .Release(id) => finish_drag(mut s, id, false)
+        .Abort(id) => finish_drag(mut s, id, true)
     }
 }
 

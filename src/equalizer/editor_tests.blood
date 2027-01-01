@@ -11,31 +11,21 @@ test "drag keeps the band between neighbors and preserves Q" {
 }
 
 test "one drag equals one undo, and cancel clears all previews" {
-    let d = Desktop { editor: headset.flat_curve() }
-    let original = d.editor.clone()
+    let d = Desktop { editor: visuals.Editor.open([]) }
+    let original = d.editor.bands.clone()
     let band = headset.Band { hz: 180, half_db: -3 }
-    move_node(mut d, 1, band, false)
-    assert d.editor == original && d.history.len() == 0
-    move_node(mut d, 1, band, true)
-    assert d.editor[1] == band && d.history.len() == 1
-    undo_curve(mut d)
-    assert d.editor == original && d.history.len() == 0
-    edit_band(mut d, .Gain(1), 24)
-    assert d.editor[1].half_db == 12
-    close_editor(mut d)
-    assert d.editor.len() == 0 && d.history.len() == 0 && d.node is .None
-}
-
-test "undo retains only the newest 64 gestures in order" {
-    let d = Desktop { editor: headset.flat_curve() }
-    for i in 1..71 { edit_band(mut d, .Quality(0), 10 + i.to_i32()) }
-    assert d.history.len() == 64
-    for i in 0..64 {
-        undo_curve(mut d)
-        assert d.editor[0].q10 == 79 - i.to_i32()
+    provide { host.Worker, host.Frame, host.Media } {
+        update(mut d, .Eq(.Point(1, band)))
+        assert d.editor.bands == original && d.editor.history.is_empty()
+        update(mut d, .DropPoint(1, band))
+        assert d.editor.bands[1] == band && d.editor.history.len() == 1
+        update(mut d, .Eq(.Undo))
+        assert d.editor.bands == original && d.editor.history.is_empty()
+        update(mut d, .Eq(.Set(.Gain, 24)))
+        assert d.editor.bands[1].half_db == 12
+        update(mut d, .Back)
+        assert d.editor.bands.is_empty() && d.editor.history.is_empty() && d.editor.pending is .None
     }
-    undo_curve(mut d)
-    assert d.history.is_empty() && d.editor[0].q10 == 16
 }
 
 test "seek, level and EQ previews do not cross targets" {

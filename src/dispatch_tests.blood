@@ -2,18 +2,18 @@ namespace nothing
 
 test "Apply waits behind the battery poll and captures one immutable draft" {
     provide { host.Worker, host.Frame, host.Media } {
-        let d = Desktop { target: 123, status: headset.Status { model: .Some("B192"), connected: true, editable: true }, editor: headset.flat_curve() }
+        let d = Desktop { target: 123, status: headset.Status { model: .Some("B192"), connected: true, editable: true }, editor: visuals.Editor.open([]) }
         d.dispatch.active = .Some(.Battery)
-        d.editor[1].half_db = 3
+        d.editor.bands[1].half_db = 3
         update(mut d, .Click(.Apply))
         update(mut d, .Check)
         update(mut d, .Click(.Apply))
-        update(mut d, .Flat)
+        update(mut d, .Eq(.Flat))
         assert applying(d.dispatch) && d.dispatch.waiting.len() == 1
-        assert d.editor[1].half_db == 3
+        assert d.editor.bands[1].half_db == 3
         assert take_job(mut d.dispatch) is .None
         finish_job(mut d, WorkerReply { target: 123, status: headset.Status { connected: true, battery: .Some(72) } })
-        assert d.status.battery == .Some(72) && d.status.editable && d.editor[1].half_db == 3
+        assert d.status.battery == .Some(72) && d.status.editable && d.editor.bands[1].half_db == 3
         let .Some(job) = take_job(mut d.dispatch) else { assert false; return }
         assert job.action == .Apply && job.target == 123
         let curve = std.json.decode<headset.CurveChange>(job.payload)?
@@ -35,11 +35,11 @@ test "explicit commands keep order and a failed command invalidates all queued w
 }
 
 test "battery poll discovering a different device replaces queued writes with one read" {
-    let d = Desktop { target: 17, status: headset.Status { connected: true }, editor: headset.flat_curve() }
+    let d = Desktop { target: 17, status: headset.Status { connected: true }, editor: visuals.Editor.open([]) }
     d.dispatch.active = .Some(.Battery)
     enqueue(mut d.dispatch, Job { action: .Apply, target: 17, payload: "old draft" })
     finish_job(mut d, WorkerReply { target: 42, status: headset.Status { connected: true } })
-    assert d.editor.is_empty() && !applying(d.dispatch)
+    assert d.editor.bands.is_empty() && !applying(d.dispatch)
     assert take_job(mut d.dispatch) is .Some(job) && job.action == .Read
     assert d.dispatch.waiting.is_empty()
 }

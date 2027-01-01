@@ -220,7 +220,7 @@ priv fn draw(d: Desktop, mut v: ui.View<Msg>, height: f32) {
 
 priv fn console(mut v: ui.View<Msg>, d: Desktop, width: f32, wide: bool, compact: bool, gutter: f32) {
     let panel = if wide { width - 306.0 } else { width }
-    let editing = d.editor.len() == 8
+    let editing = d.editor.bands.len() == 8
     // Keep transport and routing outside the settings scrollport. On short
     // windows spend the available height on controls, not outer gutters.
     let pad = if compact { ui.Insets.xy(0.0, 9.0) } else { ui.Insets { top: 16.0, bottom: gutter } }

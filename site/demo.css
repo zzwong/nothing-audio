@@ -73,7 +73,14 @@
 .toggles button[aria-checked=true]::after { background:radial-gradient(circle at 30px 12px,white 8px,transparent 8.5px),#e63829 }
 
 /* EQ */
-#plot { position:relative; height:204px; margin:28px 18px 26px 44px; background:linear-gradient(#38383c 1px,transparent 1px) 0 0/100% 25%, linear-gradient(90deg,#424247 1px,transparent 1px) 0 0/33.333% 100%, linear-gradient(90deg,#2d2d32 1px,transparent 1px) 0 0/3.333% 100%,#202024; border-bottom:1px solid #38383c }
+#editor { container-type:inline-size }
+.eq-tools,.eq-actions { display:flex; align-items:center; gap:8px; justify-content:flex-end }
+.eq-tools h3 { margin-right:auto }
+#editor .short-help { display:none }
+#editor p { color:var(--muted) }
+.plot-frame { padding:18px 12px 10px 46px; background:#1d1d20; border-radius:14px; margin-bottom:13px }
+#plot { position:relative; height:180px; touch-action:none; user-select:none }
+.frequency-axis { display:flex; justify-content:space-between; margin:16px 0 0 -34px; white-space:pre; color:var(--muted); font:12px ui-monospace,monospace }
 #bands { display:grid; grid-template-columns:repeat(8,1fr); gap:5px }
 #console #bands button { font-size:12px; padding:7px 0; background:#242427; border:1px solid transparent }
 #console #bands button:hover { background:#39393d }
@@ -81,16 +88,25 @@
 .preview-note { border-top:1px solid var(--edge); padding-top:10px }
 #plot svg { width:100%; height:100%; overflow:hidden }
 #curve { stroke:var(--red); stroke-width:2; fill:none; vector-effect:non-scaling-stroke }
-#plot span { position:absolute; right:calc(100% + 7px); font:12px ui-monospace,monospace; white-space:nowrap; color:var(--muted) }
-#plot span:first-of-type { top:-6px } #plot span:nth-of-type(2) { top:calc(50% - 6px) } #plot span:last-of-type { bottom:-6px }
+#plot span { position:absolute; transform:translateY(-50%); right:calc(100% + 12px); font:12px ui-monospace,monospace; color:var(--muted) }
 #console #plot button { position:absolute; background:transparent; transform:translate(-50%,-50%); padding:8px; border-radius:50%; touch-action:none; cursor:grab }
 #plot button::before { display:block; content:''; border:2px solid var(--red); width:11px; height:11px; border-radius:50%; background:#17171a }
 #plot button[aria-pressed=true] { z-index:1 }
 #plot button[aria-pressed=true]::before { background:white; box-shadow:0 0 0 4px #ff68584d }
-#parameters { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:1.5rem 0 }
-#parameters label { display:grid; gap:6px; min-width:0; color:var(--muted); text-align:center }
-#parameters output { font:600 .95rem ui-monospace,monospace; color:white }
-#parameters input { width:100%; margin:0 }
+#parameters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:13px 0; border-bottom:1px solid var(--edge) }
+.parameter { display:grid; gap:7px; min-width:0; color:var(--muted); font-size:13px; text-align:center }
+.stepper { display:grid; grid-template-columns:27px 1fr 27px; background:#222226; border-radius:10px; padding:4px; color:var(--ink) }
+#console .stepper button { height:30px; padding:0; border-radius:7px; font-size:16px }
+.stepper [role=spinbutton] { font:clamp(13px,2.65cqi,16px)/30px ui-monospace,monospace; border-radius:6px; cursor:ns-resize; touch-action:none; user-select:none; white-space:nowrap }
+.stepper [role=spinbutton]:hover,.stepper [role=spinbutton]:active { background:#353539 }
+@container (width < 454px) {
+  #parameters { grid-template-columns:1fr }
+  #bands { grid-template-columns:repeat(4,1fr) }
+  .stepper [role=spinbutton] { font-size:16px }
+  .eq-tools h3 span,#editor .full-help { display:none }
+  #editor .short-help { display:inline }
+  #console .eq-tools button { padding-inline:8px; white-space:nowrap }
+}
 #console #editor .primary { background:var(--red); color:#171719; padding:11px 18px }
 
 /* Browser audio with simulated desktop routing */
@@ -144,13 +160,10 @@ audio[data-unavailable] ~ .audio-fallback { display:block; order:6; width:100% }
   .dial-row button { display:none }
   #level { width:86px } #level output { font-size:12px }
   #console .device button { padding:6px 8px; font-size:12px }
-  #plot { height:185px; margin-left:35px }
-  #bands { grid-template-columns:repeat(4,1fr) }
   #console .segments button { font-size:12px }
   #console #tuning button { min-width:21%; font-size:11px }
   .wave { width:min(15vw,65px) }
   .strength { margin-left:0 } .strength::before { display:none }
-  #parameters { gap:8px; font-size:.8rem } #parameters output { font-size:.78rem }
   .dock { gap:10px; padding:12px }
   .dock img { width:38px; height:38px }
   .metadata small { font-size:11px }

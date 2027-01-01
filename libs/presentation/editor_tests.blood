@@ -1,0 +1,48 @@
+namespace visuals
+
+test "undo retains only the newest 64 gestures in order" {
+    let e = Editor.open([])
+    for i in 1..71 { e.update(.Set(.Quality, 10 + i.to_i32())) }
+    assert e.history.len() == 64
+    for i in 0..64 {
+        e.update(.Undo)
+        assert e.bands[4].q10 == 79 - i.to_i32()
+    }
+    e.update(.Undo)
+    assert e.history.is_empty() && e.bands[4].q10 == 16
+}
+
+test "parameter movement is relative to grab, undoable once, and never crosses a neighbor" {
+    let e = Editor.open([])
+    assert e.stepper(.Frequency).drag(-10.0) == 1055
+    assert e.stepper(.Gain).drag(-25.0) == 4
+    assert e.stepper(.Quality).drag(20.0) == 3
+    for dy in [-10.0f32, -20.0, -30.0] {
+        let n = e.stepper(.Frequency).drag(dy)
+        e.update(.Preview(.Frequency, n))
+    }
+    assert e.shown()[4].hz == 1165 && e.history.is_empty() && e.bands[4].hz == 1000
+    e.update(.Commit)
+    assert e.history.len() == 1
+    e.update(.Set(.Frequency, 9999))
+    e.update(e.stepper(.Frequency).step(1))
+    assert e.history.len() == 2 && e.bands[4].hz == 2499
+    e.update(.Undo)
+    assert e.bands[4].hz == 1165
+    e.update(.Flat)
+    e.update(.Flat)
+    e.update(.Undo)
+    assert e.bands[4].hz == 1165
+}
+
+test "graph keys select without wrapping and change gain in half dB steps" {
+    let e = Editor.open([])
+    e.update(.GraphKey(0, .Left))
+    assert e.selected == 0
+    e.update(.GraphKey(7, .Right))
+    assert e.selected == 7 && e.history.is_empty()
+    e.update(.GraphKey(7, .Down))
+    assert e.bands[7].half_db == -1 && e.bands[7].hz == 14000
+    e.update(.Undo)
+    assert e.bands == headset.flat_curve()
+}

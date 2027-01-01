@@ -7,7 +7,7 @@ test "switching devices changes controls and discards draft state" {
     demo.send(.Model("B185"))
     let buds = demo.render_html()
     assert buds.contains("Classical") && !buds.contains("Advanced EQ") && !buds.contains("Wear detection")
-    assert demo.state().draft.is_empty()
+    assert demo.state().editor.bands.is_empty()
     demo.send(.Model("B174"))
     assert !demo.render_html().contains("Noise control")
     demo.send(.Setting(.Anc(.Low)))
@@ -17,17 +17,21 @@ test "switching devices changes controls and discards draft state" {
 test "EQ clamps edits and applies only to the preview" {
     let demo = web.TestApp.new(app(), Props {})?
     demo.send(.Edit)
-    demo.send(.Adjust(.Hz, 100000))
-    demo.send(.Adjust(.Gain, 22))
-    assert demo.state().draft[4].hz == 2499 && demo.state().draft[4].half_db == 12
+    demo.send(.Eq(.Set(.Frequency, 100000)))
+    demo.send(.Eq(.Set(.Gain, 22)))
+    assert demo.state().editor.bands[4].hz == 2499 && demo.state().editor.bands[4].half_db == 12
     demo.send(.Cancel)
     demo.send(.Edit)
-    assert demo.state().draft == headset.flat_curve()
-    demo.send(.Nudge(1, 1, -1))
+    assert demo.state().editor.bands == headset.flat_curve()
+    demo.send(.EqKey(.GraphKey(2, .Left)))
+    assert demo.state().editor.selected == 1
+    demo.send(.Eq(.Set(.Frequency, 101)))
+    demo.send(.EqKey(.GraphKey(1, .Down)))
     demo.send(.Apply)
     assert demo.state().device.eq == .Some(.Advanced)
     demo.send(.Edit)
-    assert demo.state().draft[1].hz == 101 && demo.state().draft[1].half_db == -1
+    assert demo.state().editor.bands[1].hz == 101 && demo.state().editor.bands[1].half_db == -1
+    assert demo.state().editor.selected == 4 && demo.state().editor.history.is_empty()
 }
 
 test "off-center EQ grabs preserve the starting frequency and ignore other pointers" {
@@ -35,12 +39,33 @@ test "off-center EQ grabs preserve the starting frequency and ignore other point
     demo.send(.Edit)
     demo.send(.GrabBand(3, web.PointerEvent { pointer_id: 2, x: 123.0, y: 95.0 }))
     demo.send(.Move(web.PointerEvent { pointer_id: 1, x: 130.0, y: 60.0, width: 600.0, height: 240.0 }))
-    assert demo.state().draft == headset.flat_curve()
+    assert demo.state().editor.bands == headset.flat_curve()
     demo.send(.Move(web.PointerEvent { pointer_id: 2, x: 123.0, y: 65.0, width: 600.0, height: 240.0 }))
-    assert demo.state().draft[3].hz == 500 && demo.state().draft[3].half_db == 3
+    assert demo.state().editor.bands == headset.flat_curve()
+    assert mix(demo.state()).bands[3].hz == 500 && mix(demo.state()).bands[3].half_db == 3
     demo.send(.Release(2))
     demo.send(.Move(web.PointerEvent { pointer_id: 2, x: 145.0, y: 45.0, width: 600.0, height: 240.0 }))
-    assert demo.state().draft[3].half_db == 3
+    assert demo.state().editor.bands[3].half_db == 3
+    assert demo.state().editor.history.len() == 1
+}
+
+test "number scrubs audition immediately, restore on pointer loss and undo as one edit" {
+    let demo = web.TestApp.new(app(), Props {})?
+    demo.send(.Edit)
+    assert demo.render_html().contains("spinbutton") && demo.render_html().contains("20k")
+    for cancel in [true, false] {
+        demo.send(.GrabNumber(.Gain, web.PointerEvent { pointer_id: 1, y: 100.0 }))
+        demo.send(.Move(web.PointerEvent { pointer_id: 1, y: 80.0 }))
+        demo.send(.GrabBand(3, web.PointerEvent { pointer_id: 2 }))
+        demo.send(.Release(2))
+        demo.send(.Move(web.PointerEvent { pointer_id: 1, y: 50.0 }))
+        assert mix(demo.state()).bands[4].half_db == 8 && demo.state().editor.history.is_empty()
+        if cancel { demo.send(.Abort(1)) } else { demo.send(.Release(1)) }
+        if cancel { assert mix(demo.state()).bands == headset.flat_curve() }
+    }
+    assert demo.state().editor.history.len() == 1
+    demo.send(.EqKey(.Undo))
+    assert mix(demo.state()).bands == headset.flat_curve()
 }
 
 test "mode graphics track capabilities and the dial changes in two percent steps" {

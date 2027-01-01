@@ -54,8 +54,8 @@ priv fn dispatch_next(mut d: Desktop) needs { host.Worker } {
 
 priv fn start(mut d: Desktop, action: headset.Action) needs { host.Worker } {
     let payload = if action == .Apply {
-        if !headset.valid_curve(d.editor) || !d.status.editable || applying(d.dispatch) { return }
-        std.json.encode(headset.CurveChange { before: d.status.bands.clone(), after: d.editor.clone() })
+        if !headset.valid_curve(d.editor.bands) || !d.status.editable || applying(d.dispatch) { return }
+        std.json.encode(headset.CurveChange { before: d.status.bands.clone(), after: d.editor.bands.clone() })
     } else { argument(action) }
     let target = if action is .Read | .Battery { 0u32 } else { d.target }
     enqueue(mut d.dispatch, Job { action, target, payload: move payload })

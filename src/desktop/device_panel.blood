@@ -146,7 +146,7 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
         v.row("device-footer", ui.Box { align: .Center }) { mut v =>
             if s.firmware is .Some(version) { label(mut v, "Firmware $version", 12.0, 0x525255, ui.FACE_REGULAR) }
             v.space()
-            if d.editor.len() == 0 { paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false) }
+            if d.editor.bands.is_empty() { paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false) }
         }
     }
 }

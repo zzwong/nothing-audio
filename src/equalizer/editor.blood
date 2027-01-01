@@ -1,79 +1,30 @@
 namespace nothing
 
-@derive(Copy)
-priv struct NodePreview { index: u64, band: headset.Band }
-
 priv fn close_editor(mut d: Desktop) {
-    d.editor = []
-    d.history = []
-    d.node = .None
+    d.editor = visuals.Editor {}
     d.preview = .None
 }
 
-// Save one undo point per completed gesture, not per pointer sample.
-priv fn replace_curve(mut d: Desktop, move bands: Vec<headset.Band>) {
-    if !headset.valid_curve(bands) || d.editor == bands { return }
-    if d.history.len() >= 64 { let _ = d.history.remove(0) ?? return }
-    d.history.push(move d.editor)
-    d.editor = move bands
-}
-
-priv fn undo_curve(mut d: Desktop) {
-    if applying(d.dispatch) { return }
-    let previous = d.history.pop() ?? return
-    d.node = .None
-    d.preview = .None
-    d.editor = move previous
-}
-
-priv fn move_node(mut d: Desktop, i: u64, band: headset.Band, done: bool) {
-    if i >= d.editor.len() || applying(d.dispatch) { return }
-    d.selected_band = i
-    if done {
-        let next = d.editor.clone()
-        next[i] = band
-        replace_curve(mut d, move next)
-        d.node = .None
-    } else { d.node = .Some(NodePreview { index: i, band }) }
-}
-
-priv fn update_value(mut bands: Vec<headset.Band>, rail: Rail, value: i32) {
-    match rail {
-        .Gain(i) => visuals.adjust(mut bands, i, .Gain(value))
-        .Frequency(i) => visuals.adjust(mut bands, i, .Frequency(value))
-        .Quality(i) => visuals.adjust(mut bands, i, .Quality(value))
-        _ => {}
-    }
-}
-
-priv fn edit_band(mut d: Desktop, rail: Rail, value: i32) {
-    if d.editor.len() != 8 || applying(d.dispatch) { return }
-    let bands = d.editor.clone()
-    update_value(mut bands, rail, value)
-    replace_curve(mut d, move bands)
-}
-
-priv fn stepper(mut v: ui.View<Msg>, rail: Rail, title: str, number: str, value: i32, low: i32, high: i32, width: f32) {
+priv fn stepper(mut v: ui.View<Msg>, spec: visuals.Stepper, width: f32) {
     let style = v.style(ui.Style { radius: 10.0, bg: .Some(ink(0x222226)) })
     let sign = v.style(ui.Style { radius: 7.0, ..button_style(false, 30.0) })
     let center = v.style(ui.Style { font: ui.Font.aligned(if width < 144.0 { 13.0 } else { 16.0 }, ui.FACE_MONO, .Center),
         color: .Some(ink(TEXT)), hover_bg: .Some(ink(0x353539)), pad: ui.Insets.xy(1.0, 6.0), ..touch_style() })
-    let more = Msg.Set(rail, clamp(value+1, low, high))
-    let less = Msg.Set(rail, clamp(value-1, low, high))
-    v.col(title, ui.Box { w: .Fixed(width), gap: 7.0, align: .Center }) { mut v =>
-        label(mut v, title, 12.5, SUB, ui.FACE_MEDIUM)
+    let more = Msg.Eq(spec.step(1))
+    let less = Msg.Eq(spec.step(-1))
+    v.col(spec.title, ui.Box { w: .Fixed(width), gap: 7.0, align: .Center }) { mut v =>
+        label(mut v, spec.title, 12.5, SUB, ui.FACE_MEDIUM)
         v.row("adjust", ui.Box { style, pad: ui.Insets.all(4.0), align: .Center }) { mut v =>
             v.button_box("less", "−", .Fixed(27.0), .Fixed(30.0), sign, less)
-            v.describe(0, "Decrease $title")
-            v.button_box("value", number, .Fill, .Fixed(30.0), center, more)
-            v.describe(0, "$title $number")
+            v.describe(0, "Decrease ${spec.title}")
+            v.button_box("value", spec.number, .Fill, .Fixed(30.0), center, more)
+            v.describe(0, "${spec.title} ${spec.number}")
             v.on_drag { ev =>
-                let scale = if rail is .Frequency(_) { value.to_f32()/200.0 + 0.5 } else if rail is .Gain(_) { 0.16 } else { 0.35 }
-                let n = clamp(value - std.f32.round(ev.dy * scale).to_i32(), low, high)
+                let n = spec.drag(ev.dy)
                 match ev.kind {
-                    .Cancel => .Some(.Cancel)
-                    .End => .Some(.Set(rail, n))
-                    _ => .Some(.Preview(rail, n))
+                    .Cancel => .Some(.Eq(.CancelDrag))
+                    .End => .Some(.Eq(.Set(spec.field, n)))
+                    _ => .Some(.Eq(.Preview(spec.field, n)))
                 }
             }
             v.on_key(.Left, ui.Mods {}, less)
@@ -81,7 +32,7 @@ priv fn stepper(mut v: ui.View<Msg>, rail: Rail, title: str, number: str, value:
             v.on_key(.Down, ui.Mods {}, less)
             v.on_key(.Up, ui.Mods {}, more)
             v.button_box("more", "+", .Fixed(27.0), .Fixed(30.0), sign, more)
-            v.describe(0, "Increase $title")
+            v.describe(0, "Increase ${spec.title}")
         }
     }
 }
@@ -96,7 +47,7 @@ priv fn band_keys(mut v: ui.View<Msg>, bands: Vec<headset.Band>, index: u64, wid
                 let style = v.style(ui.Style { radius: 8.0, bg: .Some(ink(if active { 0x462a26 } else { 0x242427 })),
                     border: .Some(if active { ink(ACCENT) } else { ui.Color.clear() }),
                     hover_bg: .Some(ink(if active { 0x55332f } else { 0x36363a })), ..button_style(false, 32.0) })
-                v.button_box("band$i", visuals.band_name(bands[i].hz), .Fill, .Fixed(32.0), style, .Select(i))
+                v.button_box("band$i", visuals.band_name(bands[i].hz), .Fill, .Fixed(32.0), style, .Eq(.Select(i)))
                 v.describe(if active { ui.SELECTED } else { 0u8 }, "Band ${i+1}, ${bands[i].hz} Hz")
             }
         }
@@ -104,38 +55,28 @@ priv fn band_keys(mut v: ui.View<Msg>, bands: Vec<headset.Band>, index: u64, wid
 }
 
 priv fn draw_editor(mut v: ui.View<Msg>, d: Desktop, width: f32) {
-    let i = d.selected_band
-    let b = d.editor.clone()
-    if d.preview is .Some(p) { update_value(mut b, p.rail, p.value) }
-    if d.node is .Some(node) { b[node.index] = node.band }
+    let b = d.editor.shown()
     let narrow = width < 454.0
     let busy = applying(d.dispatch)
     if !busy && d.picker is .None {
         v.key(.Escape, ui.Mods {}, .Back)
-        v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
+        v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, .Eq(.Undo))
     }
     v.col("editor", ui.Box { gap: 13.0 }) { mut v =>
         v.row("tools", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
             label(mut v, if narrow { "EQ" } else { "Advanced EQ" }, 21.0, TEXT, ui.FACE_SEMIBOLD)
             v.space()
-            if d.history.len() > 0 { action_button(mut v, "undo", "Undo", 70.0, .Undo) }
-            action_button(mut v, "flat", "Reset flat", 90.0, .Flat)
+            if !d.editor.history.is_empty() { action_button(mut v, "undo", "Undo", 70.0, .Eq(.Undo)) }
+            action_button(mut v, "flat", "Reset flat", 90.0, .Eq(.Flat))
         }
-        label(mut v, if narrow { "Drag points to shape the sound." } else { "Drag a point left or right for frequency, up or down for gain." }, 13.0, SUB, ui.FACE_REGULAR)
+        label(mut v, if narrow { visuals.EQ_SHORT_HELP } else { visuals.EQ_HELP }, 13.0, SUB, ui.FACE_REGULAR)
         graph(mut v, d, b, width)
-        band_keys(mut v, b, i, width)
-        let q = b[i].q10
-        let original = d.editor[i]
-        let col = if narrow { width } else { (width - 20.0)/3.0 }
+        band_keys(mut v, b, d.editor.selected, width)
         if narrow {
-            stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, visuals.min_hz(b,i), visuals.max_hz(b,i), col)
-            stepper(mut v, .Gain(i), "Gain", "${visuals.gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
-            stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
+            for field in visuals.FIELDS { stepper(mut v, d.editor.stepper(field), width) }
         } else {
             v.row("parameters", ui.Box { gap: 10.0 }) { mut v =>
-                stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, visuals.min_hz(b,i), visuals.max_hz(b,i), col)
-                stepper(mut v, .Gain(i), "Gain", "${visuals.gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
-                stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
+                for field in visuals.FIELDS { stepper(mut v, d.editor.stepper(field), (width-20.0)/3.0) }
             }
         }
         rule(mut v, "separator", LINE)

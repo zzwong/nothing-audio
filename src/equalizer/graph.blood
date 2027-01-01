@@ -28,9 +28,8 @@ priv fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<headset.Band>, selected: u6
         let y = 18.0 + n.to_f32()*45.0
         line(mut c, 12.0, y, width-12.0, y, 1.0, if n == 2 { 0x65656b } else { 0x323237 })
     }
-    for hz in [20i32,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000] {
+    visuals.grid { hz, major =>
         let x = band_x(hz, width)
-        let major = hz == 20 || hz == 200 || hz == 2000 || hz == 20000
         line(mut c, x, 18.0, x, 198.0, 1.0, if major { 0x414146 } else { 0x28282c })
     }
     let sx = band_x(bands[selected].hz, width)
@@ -43,8 +42,8 @@ priv fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<headset.Band>, selected: u6
     let fade = ui.Color.from_rgb(ACCENT, 0.03)
     for i in 0..129 {
         let t = i.to_f64() / 128.0
-        let db = headset.response(bands, visuals.frequency_at(t)).to_f32()
-        let at = ui.canvas.Pt.new(12.0+(width-24.0)*t.to_f32(), 198.0-180.0*ui.clamp01(0.5+db/12.0))
+        let y = visuals.response_y(bands, visuals.frequency_at(t))
+        let at = ui.canvas.Pt.new(12.0+(width-24.0)*t.to_f32(), 18.0+180.0*y)
         if i > 0 { c.line(prev, at, stroke(ACCENT, 2.5)) }
         if i > 0 && i%2 == 0 {
             let a = ui.canvas.Pt.new(left.x, 108.0)
@@ -60,7 +59,7 @@ priv fn paint_graph(mut c: ui.canvas.Ctx, bands: Vec<headset.Band>, selected: u6
         let i = if k == 8 { selected } else { k }
         let x = band_x(bands[i].hz, width)
         let y = band_y(bands[i].half_db)
-        let curve_y = 198.0-180.0*ui.clamp01(0.5+headset.response(bands,bands[i].hz.to_f64()).to_f32()/12.0)
+        let curve_y = 18.0+180.0*visuals.response_y(bands, bands[i].hz.to_f64())
         if (curve_y-y).abs() > 8.0 { line(mut c, x,y,x,curve_y, 1.0, 0xb45c50) }
         if i == selected { c.arc(ui.canvas.Pt.new(x,y), 12.0, 0.0, 6.28318, stroke(ACCENT, 1.5)) }
         line(mut c, x,y,x+0.1,y, 16.0, 0x111114)
@@ -74,36 +73,33 @@ priv fn graph(mut v: ui.View<Msg>, d: Desktop, b: Vec<headset.Band>, width: f32)
     let bg = v.style(ui.Style { bg: .Some(ink(0x1d1d21)), radius: 12.0 })
     let scale = v.style(text_style(11.0, 0xb8b8c0, ui.FACE_MONO))
     let focus = v.style(touch_style())
-    let i = d.selected_band
+    let i = d.editor.selected
     v.col("plot", ui.Box { style: bg, pad: ui.Insets.xy(7.0, 3.0) }) { mut v =>
         v.row("graph", ui.Box {}) { mut v =>
             v.col("axis", ui.Box { w: .Fixed(32.0), gap: 30.0, pad: ui.Insets.xy(0.0, 10.5) }) { mut v =>
                 for n in 0..5 {
-                    let value = 6 - n.to_i32()*3
-                    v.text_box("db$n", if value > 0 { "+$value" } else { "$value" }, .Fill, .Fixed(15.0), scale)
+                    v.text_box("db$n", visuals.EQ_DB[n], .Fill, .Fixed(15.0), scale)
                 }
             }
             v.stack("points", ui.Box { w: .Fixed(w), h: .Fixed(216.0) }) { mut v =>
-                v.button_box("drag", "Equalizer graph", .Fill, .Fill, focus, .Select(i))
+                v.button_box("drag", "Equalizer graph", .Fill, .Fill, focus, .Eq(.Select(i)))
                 v.describe(0, "Band ${i+1}, ${b[i].hz} Hz, ${visuals.gain_label(b[i].half_db)} dB")
                 v.on_drag { ev =>
                     if ev.kind is .Cancel { return .Some(.Cancel) }
-                    let .Some(ix) = nearest(d.editor, i, ev.start_x-ev.rect.x, ev.start_y-ev.rect.y, ev.rect.w) else { return .None }
-                    .Some(.Node(ix, drag_band(d.editor, ix, ev.dx, ev.dy, ev.rect.w), ev.kind is .End))
+                    let .Some(ix) = nearest(d.editor.bands, i, ev.start_x-ev.rect.x, ev.start_y-ev.rect.y, ev.rect.w) else { return .None }
+                    let band = drag_band(d.editor.bands, ix, ev.dx, ev.dy, ev.rect.w)
+                    .Some(if ev.kind is .End { .DropPoint(ix, band) } else { .Eq(.Point(ix, band)) })
                 }
-                v.on_key(.Left, ui.Mods {}, .Select(if i > 0 { i-1 } else { 0 }))
-                v.on_key(.Right, ui.Mods {}, .Select(if i < 7 { i+1 } else { 7 }))
-                v.on_key(.Up, ui.Mods {}, .Set(.Gain(i), b[i].half_db+1))
-                v.on_key(.Down, ui.Mods {}, .Set(.Gain(i), b[i].half_db-1))
+                v.on_key(.Left, ui.Mods {}, .Eq(.GraphKey(i, .Left)))
+                v.on_key(.Right, ui.Mods {}, .Eq(.GraphKey(i, .Right)))
+                v.on_key(.Up, ui.Mods {}, .Eq(.GraphKey(i, .Up)))
+                v.on_key(.Down, ui.Mods {}, .Eq(.GraphKey(i, .Down)))
                 v.canvas("curve", ui.Size { w, h: 216.0 }) { mut c, _time => paint_graph(mut c, b, i, w) }
                 v.decorative()
             }
         }
         v.row("frequency-axis", ui.Box { justify: .SpaceBetween, h: .Fixed(21.0) }) { mut v =>
-            v.label_styled("dB   20 Hz", scale)
-            v.label_styled("200", scale)
-            v.label_styled("2k", scale)
-            v.label_styled("20k", scale)
+            for tick in visuals.EQ_AXIS { v.label_styled(tick, scale) }
         }
     }
 }

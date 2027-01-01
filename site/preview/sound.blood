@@ -37,7 +37,7 @@ priv struct Mix {
 }
 
 priv fn mix(s: State) -> Mix {
-    let bands = if !s.draft.is_empty() { s.draft.clone() }
+    let bands = if !s.editor.bands.is_empty() { s.editor.shown() }
         else if s.device.eq == .Some(.Advanced) { s.device.bands.clone() }
         else { preset(s.device.eq) }
     let level = if s.muted { 0.0 } else { s.volume.to_f32()/100.0 }

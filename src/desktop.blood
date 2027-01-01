@@ -5,7 +5,7 @@ priv enum Msg {
     Inspect(Inspect), TitleFrame, Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
     Click(headset.Action), Poll, Check, Window(i32), TrackChanged, PlaybackTick, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
-    OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
+    OpenEQ, Back, Eq(visuals.EqAction), DropPoint(u64, headset.Band), Settings
 }
 @derive(std.Json)
 priv struct WorkerReply { target: u32, status: headset.Status }
@@ -21,10 +21,7 @@ priv struct Desktop {
     picker: Option<Picker> = .None
     choices: Vec<Choice> = []
     preview: Option<Preview> = .None
-    editor: Vec<headset.Band> = []
-    selected_band: u64 = 0
-    node: Option<NodePreview> = .None
-    history: Vec<Vec<headset.Band>> = []
+    editor: visuals.Editor = visuals.Editor {}
     last_anc: headset.Anc = .Adaptive
     has_settings: bool = false
     dispatch: Dispatch = Dispatch {}
@@ -38,21 +35,19 @@ priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.M
         .Quit => d.quit = true
         .Settings => if d.has_settings { host.Worker.settings() }
         .Preview(rail, n) => d.preview = .Some(Preview { rail, value: n })
-        .Cancel => { d.preview = .None; d.node = .None }
+        .Cancel => { d.preview = .None; d.editor.update(.CancelDrag) }
         .Set(rail, n) => apply_slider(mut d, rail, n)
         .Mute(rev, mute) => host.Media.change(rev, if mute { 101 } else { 102 })
         .OpenEQ => if d.status.editable && d.dispatch.waiting.is_empty() && (d.dispatch.active is .None || d.dispatch.active is .Some(.Battery)) {
-            d.editor = if d.status.bands.len() == 8 { d.status.bands.clone() } else { headset.flat_curve() }
-            d.selected_band = 4
-            d.history = []
-            d.node = .None
+            d.editor = visuals.Editor.open(d.status.bands)
             d.preview = .None
         }
         .Back => if !applying(d.dispatch) { close_editor(mut d) }
-        .Flat => if d.editor.len() == 8 && !applying(d.dispatch) { replace_curve(mut d, headset.flat_curve()) }
-        .Undo => undo_curve(mut d)
-        .Node(i, band, done) => move_node(mut d, i, band, done)
-        .Select(i) => if i < d.editor.len() { d.selected_band = i }
+        .Eq(action) => if !applying(d.dispatch) { d.editor.update(action) }
+        .DropPoint(i, band) => if !applying(d.dispatch) {
+            d.editor.update(.Point(i, band))
+            d.editor.update(.Commit)
+        }
         .Window(value) => host.Frame.action(value)
         .TrackChanged => {
             refresh_track(mut d.track)

@@ -1,0 +1,116 @@
+namespace visuals
+
+@derive(Copy, Eq)
+pub enum Field { Frequency, Gain, Quality }
+pub const FIELDS: [Field; 3] = [.Frequency, .Gain, .Quality]
+pub const EQ_SHORT_HELP: str = "Drag points to shape the sound."
+pub const EQ_HELP: str = "Drag a point left or right for frequency, up or down for gain."
+
+@derive(Copy)
+pub enum Arrow { Left, Right, Up, Down }
+@derive(Copy)
+pub enum EqAction {
+    Select(u64), GraphKey(u64, Arrow), Set(Field, i32), Preview(Field, i32),
+    Point(u64, headset.Band), Commit, CancelDrag, Flat, Undo
+}
+
+pub struct Editor {
+    pub bands: Vec<headset.Band> = []
+    pub selected: u64 = 4
+    pub history: Vec<Vec<headset.Band>> = []
+    pub pending: Option<headset.Band> = .None
+}
+
+pub fn Editor.open(saved: Vec<headset.Band>) -> Editor {
+    Editor { bands: if headset.valid_curve(saved) { saved.clone() } else { headset.flat_curve() } }
+}
+
+// Audio and drawing follow the gesture, but Apply only sees committed edits.
+pub fn Editor.shown(e: Editor) -> Vec<headset.Band> {
+    let bands = e.bands.clone()
+    if e.pending is .Some(band) { bands[e.selected] = band }
+    move bands
+}
+
+priv fn replace(mut e: Editor, move bands: Vec<headset.Band>) {
+    if !headset.valid_curve(bands) || e.bands == bands { return }
+    if e.history.len() >= 64 { let _ = e.history.remove(0) ?? return }
+    e.history.push(move e.bands)
+    e.bands = move bands
+}
+
+priv fn changed(e: Editor, field: Field, value: i32) -> headset.Band {
+    let b = e.bands[e.selected]
+    match field {
+        .Frequency => b.hz = clamp(value, min_hz(e.bands, e.selected), max_hz(e.bands, e.selected))
+        .Gain => b.half_db = clamp(value, -12, 12)
+        .Quality => b.q10 = clamp(value, 1, 100)
+    }
+    b
+}
+
+pub fn Editor.update(mut e: Editor, action: EqAction) {
+    if e.bands.len() != 8 { return }
+    let pending = e.pending
+    e.pending = .None
+    match action {
+        .Select(i) => if i < 8 { e.selected = i }
+        .GraphKey(i, arrow) => if i < 8 {
+            e.selected = i
+            match arrow {
+                .Left => if i > 0 { e.selected -= 1 }
+                .Right => if i < 7 { e.selected += 1 }
+                .Up | .Down => {
+                    let next = e.bands.clone()
+                    next[i].half_db = clamp(next[i].half_db + (if arrow is .Up { 1 } else { -1 }), -12, 12)
+                    replace(mut e, move next)
+                }
+            }
+        }
+        .Set(field, value) => {
+            let next = e.bands.clone()
+            next[e.selected] = changed(e, field, value)
+            replace(mut e, move next)
+        }
+        .Preview(field, value) => e.pending = .Some(changed(e, field, value))
+        .Point(i, band) => if i < 8 { e.selected = i; e.pending = .Some(band) }
+        .Commit => if pending is .Some(band) {
+            let next = e.bands.clone()
+            next[e.selected] = band
+            replace(mut e, move next)
+        }
+        .CancelDrag => {}
+        .Flat => replace(mut e, headset.flat_curve())
+        .Undo => {
+            let previous = e.history.pop() ?? return
+            e.bands = move previous
+        }
+    }
+}
+
+pub struct Stepper {
+    pub field: Field, pub title: str, pub number: str
+    pub value: i32, pub shown: i32, pub low: i32, pub high: i32
+}
+
+pub fn Editor.stepper(e: Editor, field: Field) -> Stepper {
+    let b = e.bands[e.selected]
+    let shown = e.pending ?? b
+    let q = shown.q10
+    match field {
+        .Frequency => Stepper { field, title: "Frequency", number: "${shown.hz} Hz", value: b.hz, shown: shown.hz,
+            low: min_hz(e.bands, e.selected), high: max_hz(e.bands, e.selected) }
+        .Gain => Stepper { field, title: "Gain", number: "${gain_label(shown.half_db)} dB", value: b.half_db, shown: shown.half_db, low: -12, high: 12 }
+        .Quality => Stepper { field, title: "Q factor", number: "${q/10}.${q%10}", value: b.q10, shown: q, low: 1, high: 100 }
+    }
+}
+
+pub fn Stepper.step(s: Stepper, delta: i32) -> EqAction {
+    .Set(s.field, clamp(s.value+delta, s.low, s.high))
+}
+
+// Always work from the committed value, never the last rounded pointer sample.
+pub fn Stepper.drag(s: Stepper, dy: f32) -> i32 {
+    let scale = match s.field { .Frequency => s.value.to_f32()/200.0+0.5, .Gain => 0.16, .Quality => 0.35 }
+    clamp(s.value - std.f32.round(dy*scale).to_i32(), s.low, s.high)
+}

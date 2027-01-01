@@ -22,7 +22,7 @@ priv fn console(s: State, mut v: web.View<Msg>) {
         v.attr("style", theme())
         equipment(s, mut v)
         v.div(class: "settings") { v =>
-            if s.draft.is_empty() { sound(s, mut v) } else { editor(s, mut v) }
+            if s.editor.bands.is_empty() { sound(s, mut v) } else { editor(s, mut v) }
         }
         player(s, mut v)
     }

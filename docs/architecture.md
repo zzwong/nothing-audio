@@ -42,7 +42,7 @@ Desktop only ─┬─ MPRIS               song metadata, transport, seeking
 
 ## Equalizer
 
-[graph.blood](../src/equalizer/graph.blood) maps 20 Hz–20 kHz to a logarithmic x-axis. The y-axis represents gain in half-decibel steps. [editor.blood](../src/equalizer/editor.blood) keeps the draft and an undo history of up to 64 edits. Pointer motion previews values without sending commands. One completed drag creates at most one undo point.
+The desktop and demo share an [EQ editor](../libs/presentation/editor.blood). It keeps the selected band, draft and up to 64 undo points. The [graph](../libs/presentation/equalizer.blood) maps 20 Hz–20 kHz to a logarithmic x-axis and gain to half-decibel steps. Both interfaces preview pointer motion and record at most one undo point per drag. The demo plays the preview through the browser. The desktop sends nothing to the headphones until you choose Apply.
 
 The saved profile uses integer Hz, half-decibel steps and tenths of Q internally. The wire representation uses little-endian floating-point values. Before writing, the app compares the saved bands with the original draft source. The combined response is a model, not measured output. See [what was verified](compatibility.md).
 

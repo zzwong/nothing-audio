@@ -51,7 +51,7 @@ priv fn demo_step(mut d: Desktop, ms: u64) {
     if ms >= 8500 { d.status.eq = .Some(.Standard(.Bass)) }
     if ms >= 9600 { d.status.spatial = .Some(.Tracking) }
     if ms < 10800 { return }
-    if d.editor.is_empty() { d.editor = headset.flat_curve(); d.selected_band = 1 }
+    if d.editor.bands.is_empty() { d.editor = visuals.Editor { bands: headset.flat_curve(), selected: 1 } }
     let elapsed = ms.to_i32()-11300
     if elapsed < 0 { return }
     let step = clamp(elapsed/1200, 0, 2)
@@ -60,9 +60,9 @@ priv fn demo_step(mut d: Desktop, ms: u64) {
     let gain = [6i32, -6, 4][step.to_u64()]
     let delta = [16i32, -74, 0][step.to_u64()]
     let start = [100i32, 500, 6300][step.to_u64()]
-    d.selected_band = index
-    d.editor[index] = headset.Band { hz: start + delta*amount/800, half_db: gain*amount/800 }
-    if ms >= 15000 { d.editor[6].q10 = 11 }
+    d.editor.selected = index
+    d.editor.bands[index] = headset.Band { hz: start + delta*amount/800, half_db: gain*amount/800 }
+    if ms >= 15000 { d.editor.bands[6].q10 = 11 }
 }
 
 namespace demo

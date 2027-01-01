@@ -8,14 +8,14 @@ test "draft edits are live, cancel restores the preset and apply keeps the draft
     let bass = mix(demo.state())
     assert headset.response(bass.bands, 70.0) > 3.0
     demo.send(.Edit)
-    demo.send(.Adjust(.Gain, -10))
+    demo.send(.Eq(.Set(.Gain, -10)))
     assert mix(demo.state()).bands[4].half_db == -10
     demo.send(.Cancel)
     assert mix(demo.state()).bands == bass.bands
     demo.send(.Edit)
-    demo.send(.Adjust(.Gain, 9))
-    demo.send(.Adjust(.Hz, 1300))
-    demo.send(.Adjust(.Quality, 25))
+    demo.send(.Eq(.Set(.Gain, 9)))
+    demo.send(.Eq(.Set(.Frequency, 1300)))
+    demo.send(.Eq(.Set(.Quality, 25)))
     let before = mix(demo.state())
     assert before.bands[4] == headset.Band { hz: 1300, half_db: 9, q10: 25 }
     demo.send(.Apply)
@@ -26,7 +26,7 @@ test "draft edits are live, cancel restores the preset and apply keeps the draft
 
 test "bypass leaves level and settings intact; selecting a model cannot unmute" {
     let demo = web.TestApp.new(app(), Props {})?
-    demo.send(.Adjust(.Volume, 37))
+    demo.send(.Volume(37))
     demo.send(.Setting(.Spatial(.Fixed)))
     demo.send(.Setting(.Preset(.Treble)))
     let wet = mix(demo.state())
@@ -56,9 +56,9 @@ test "noise controls do not change the signal; overlapping boosts get headroom" 
     assert std.json.encode(mix(demo.state())) == initial
     demo.send(.Edit)
     for i in 0..8 {
-        demo.send(.Select(i))
-        demo.send(.Adjust(.Quality, 1))
-        demo.send(.Adjust(.Gain, 12))
+        demo.send(.Eq(.Select(i)))
+        demo.send(.Eq(.Set(.Quality, 1)))
+        demo.send(.Eq(.Set(.Gain, 12)))
     }
     let boosted = mix(demo.state())
     assert boosted.trim > 0.0 && boosted.trim < 0.5

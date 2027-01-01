@@ -1,7 +1,7 @@
 namespace nothing
 
 @derive(Copy, Eq)
-priv enum Rail { Seek(u32), Volume(u32), Gain(u64), Frequency(u64), Quality(u64) }
+priv enum Rail { Seek(u32), Volume(u32) }
 @derive(Copy)
 priv struct Preview { rail: Rail, value: i32 }
 
@@ -69,6 +69,5 @@ priv fn apply_slider(mut d: Desktop, rail: Rail, value: i32) needs { host.Media 
             d.track.playback_ticks = PLAYBACK_TICKS
             host.Media.seek(stamp, d.track.position)
         }
-        _ => edit_band(mut d, rail, value)
     }
 }

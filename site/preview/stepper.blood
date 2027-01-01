@@ -1,0 +1,38 @@
+namespace preview
+
+priv fn field_id(field: visuals.Field) -> str {
+    match field { .Frequency => "hz", .Gain => "gain", .Quality => "quality" }
+}
+
+priv fn stepper(mut v: web.View<Msg>, spec: visuals.Stepper) {
+    let id = field_id(spec.field)
+    let decrease = "Decrease ${spec.title}"
+    let increase = "Increase ${spec.title}"
+    let less = spec.step(-1)
+    let more = spec.step(1)
+    let units = match spec.field { .Frequency => 1.0f64, .Gain => 2.0, .Quality => 10.0 }
+    v.div(key: id, class: "parameter") { v =>
+        v.span { v => v.text(spec.title) }
+        v.div(class: "stepper") { v =>
+            v.button("less", "−", .Eq(less), label: decrease)
+            v.el("span", key: "number", id: id, role: "spinbutton", label: spec.title, title: "Drag up or down, or use the arrow keys") { v =>
+                v.attr("tabindex", "0")
+                v.attr("aria-valuenow", "${spec.shown.to_f64()/units}")
+                v.attr("aria-valuemin", "${spec.low.to_f64()/units}")
+                v.attr("aria-valuemax", "${spec.high.to_f64()/units}")
+                v.attr("aria-valuetext", spec.number)
+                v.on(web.POINTER_DOWN) { e => .Some(.GrabNumber(spec.field, e)) }
+                drag_handlers(mut v)
+                v.on(web.KEY_DOWN) { e => match e.key {
+                    "ArrowLeft" | "ArrowDown" => .Some(.EqKey(less))
+                    "ArrowRight" | "ArrowUp" => .Some(.EqKey(more))
+                    "Home" => .Some(.EqKey(.Set(spec.field, spec.low)))
+                    "End" => .Some(.EqKey(.Set(spec.field, spec.high)))
+                    _ => .None
+                } }
+                v.text(spec.number)
+            }
+            v.button("more", "+", .Eq(more), label: increase)
+        }
+    }
+}

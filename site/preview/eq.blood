@@ -1,28 +1,17 @@
 namespace preview
 
-priv fn slider(mut v: web.View<Msg>, id: str, label: str, param: Parameter, value: i32, min: i32, max: i32, display: str) {
-    v.el("input", key: id, id: id, label: label) { v =>
-        v.attr("type", "range"); v.attr("min", "$min"); v.attr("max", "$max")
-        v.attr("aria-valuetext", display)
-        v.value("$value")
-        v.on(web.INPUT) { e =>
-            let n = std.num.parse_i32(e.value) ?? return .None
-            .Some(.Adjust(param, n))
-        }
-    }
-}
-
 priv fn drag_handlers(mut v: web.View<Msg>) {
     v.on(web.POINTER_MOVE) { e => if e.buttons != 0 { .Some(.Move(e)) } else { .None } }
     v.on(web.POINTER_UP) { e => .Some(.Release(e.pointer_id)) }
-    v.on(web.POINTER_CANCEL) { e => .Some(.Release(e.pointer_id)) }
+    v.on(web.POINTER_CANCEL) { e => .Some(.Abort(e.pointer_id)) }
+    v.on(web.LOST_POINTER_CAPTURE) { e => .Some(.Abort(e.pointer_id)) }
 }
 
 priv fn path(bands: Vec<headset.Band>) -> str {
     let d = "M"
     for i in 0..301 {
         let hz = visuals.frequency_at(i.to_f64()/300.0)
-        let y = std.f64.round(120.0 - 20.0*headset.response(bands, hz)).to_i32()
+        let y = visuals.response_y(bands, hz)*180.0
         d.push("${i*2},$y ")
     }
     d
@@ -31,41 +20,56 @@ priv fn path(bands: Vec<headset.Band>) -> str {
 priv fn point(mut v: web.View<Msg>, b: headset.Band, i: u64, selected: bool) {
     let x = visuals.frequency_position(b.hz)*100.0
     let y = 50.0 - b.half_db.to_f64()*100.0/24.0
-    let db = b.half_db.to_f64()/2.0
     let key = "band-$i"
     let id = "point-$i"
-    let label = "Band ${i+1}: ${b.hz} Hz, $db dB"
+    let label = "Band ${i+1}: ${b.hz} Hz, ${visuals.gain_label(b.half_db)} dB"
     v.el("button", key: key, id: id, label: label) { v =>
         v.attr("style", "left:$x%;top:$y%")
         v.attr("aria-pressed", if selected { "true" } else { "false" })
-        v.on_click(.Select(i))
+        v.attr("tabindex", if selected { "0" } else { "-1" })
+        v.on_click(.Eq(.Select(i)))
         v.on(web.POINTER_DOWN) { e => .Some(.GrabBand(i, e)) }
         v.on(web.KEY_DOWN) { e => match e.key {
-            "ArrowUp" => .Some(.Nudge(i, 0, 1)), "ArrowDown" => .Some(.Nudge(i, 0, -1)),
-            "ArrowLeft" => .Some(.Nudge(i, -1, 0)), "ArrowRight" => .Some(.Nudge(i, 1, 0)),
+            "ArrowUp" => .Some(.EqKey(.GraphKey(i, .Up)))
+            "ArrowDown" => .Some(.EqKey(.GraphKey(i, .Down)))
+            "ArrowLeft" => .Some(.EqKey(.GraphKey(i, .Left)))
+            "ArrowRight" => .Some(.EqKey(.GraphKey(i, .Right)))
             _ => .None
         } }
     }
 }
 
-priv fn editor(s: State, mut v: web.View<Msg>) {
-    let b = s.draft[s.selected]
-    let cursor = visuals.frequency_position(b.hz)*600.0
-    v.div(key: "editor", id: "editor") { v =>
-        v.on(web.KEY_DOWN) { e => if e.key == "Escape" { .Some(.Cancel) } else { .None } }
-        v.div(class: "row") { v =>
-            v.tag("h3") { v => v.text("Advanced EQ") }
-            v.button("flat", "Reset flat", .Flat)
-        }
-        v.tag("p") { v => v.text("Drag a point, or select a band and adjust the sliders.") }
+priv fn grid(mut v: web.View<Msg>, bands: Vec<headset.Band>, selected: u64) {
+    let major = ""
+    let minor = ""
+    visuals.grid { hz, strong =>
+        let x = visuals.frequency_position(hz)*600.0
+        if strong { major.push("M$x 0V180") } else { minor.push("M$x 0V180") }
+    }
+    let cursor = visuals.frequency_position(bands[selected].hz)*600.0
+    let connectors = ""
+    for b in bands {
+        let y = 90.0-b.half_db.to_f32()*7.5
+        let curve = visuals.response_y(bands, b.hz.to_f64())*180.0
+        if (curve-y).abs() > 8.0 { connectors.push("M${visuals.frequency_position(b.hz)*600.0} $y V$curve") }
+    }
+    v.el("path") { v => v.attr("d", minor); v.attr("stroke", "#28282c") }
+    v.el("path") { v => v.attr("d", major); v.attr("stroke", "#414146") }
+    v.el("path") { v => v.attr("d", "M0 0H600 M0 45H600 M0 135H600 M0 180H600"); v.attr("stroke", "#323237") }
+    v.el("path") { v => v.attr("d", "M0 90H600"); v.attr("stroke", "#65656b") }
+    v.el("path") { v => v.attr("d", "M$cursor 0V180$connectors"); v.attr("stroke", "#985045") }
+}
+
+priv fn plot(mut v: web.View<Msg>, bands: Vec<headset.Band>, selected: u64) {
+    v.div(class: "plot-frame") { v =>
         v.div(key: "plot", id: "plot") { v =>
             drag_handlers(mut v)
             v.el("svg", decorative: true) { v =>
-                v.attr("viewBox", "0 0 600 240"); v.attr("preserveAspectRatio", "none")
-                let line = path(s.draft)
+                v.attr("viewBox", "0 0 600 180"); v.attr("preserveAspectRatio", "none")
+                let line = path(bands)
                 v.el("defs") { v =>
                     v.el("linearGradient", id: "gain-fill") { v =>
-                        v.attr("gradientUnits", "userSpaceOnUse"); v.attr("x2", "0"); v.attr("y2", "240")
+                        v.attr("gradientUnits", "userSpaceOnUse"); v.attr("x2", "0"); v.attr("y2", "180")
                         for offset in ["0%", "50%", "100%"] {
                             v.el("stop") { v =>
                                 v.attr("offset", offset); v.attr("stop-color", "#ff6858")
@@ -74,43 +78,58 @@ priv fn editor(s: State, mut v: web.View<Msg>) {
                         }
                     }
                 }
-                v.el("path") { v => v.attr("d", "${line}L600 120H0Z"); v.attr("fill", "url(#gain-fill)") }
-                v.el("path") { v => v.attr("d", "M$cursor 0V240"); v.attr("stroke", "#96534c") }
+                grid(mut v, bands, selected)
+                v.el("path") { v => v.attr("d", "${line}L600 90H0Z"); v.attr("fill", "url(#gain-fill)") }
                 v.el("path", id: "curve") { v => v.attr("d", line) }
             }
-            for mark in ["+6", "0 dB", "−6"] { v.tag("span") { v => v.text(mark) } }
-            for i in 0..8 { point(mut v, s.draft[i], i, s.selected == i) }
+            for i in 0..visuals.EQ_DB.len() {
+                v.span { v => v.attr("style", "top:${i*25}%"); v.text(visuals.EQ_DB[i]) }
+            }
+            for i in 0..8 { point(mut v, bands[i], i, selected == i) }
         }
+        v.div(class: "frequency-axis") { v =>
+            for tick in visuals.EQ_AXIS { v.span { v => v.text(tick) } }
+        }
+    }
+}
+
+priv fn editor(s: State, mut v: web.View<Msg>) {
+    let bands = s.editor.shown()
+    v.div(key: "editor", id: "editor") { v =>
+        v.on(web.KEY_DOWN) { e =>
+            if e.key == "Escape" { return .Some(.Cancel) }
+            if (e.ctrl || e.meta) && !e.alt && !e.shift && e.key == "z" { return .Some(.EqKey(.Undo)) }
+            .None
+        }
+        v.div(class: "eq-tools") { v =>
+            v.tag("h3") { v =>
+                v.span { v => v.text("Advanced ") }
+                v.text("EQ")
+            }
+            if !s.editor.history.is_empty() { v.button("undo", "Undo", .Eq(.Undo), title: "Undo (Ctrl+Z)") }
+            v.button("flat", "Reset flat", .Eq(.Flat))
+        }
+        v.tag("p") { v =>
+            v.span(class: "full-help") { v => v.text(visuals.EQ_HELP) }
+            v.span(class: "short-help") { v => v.text(visuals.EQ_SHORT_HELP) }
+        }
+        plot(mut v, bands, s.editor.selected)
         v.div(id: "bands", role: "group", label: "Select frequency band") { v =>
             for i in 0..8 {
-                let hz = s.draft[i].hz
+                let hz = bands[i].hz
                 let key = "frequency-$i"
                 v.el("button", key: key) { v =>
-                    v.attr("aria-pressed", if s.selected == i { "true" } else { "false" })
-                    v.on_click(.Select(i))
+                    v.attr("aria-pressed", if s.editor.selected == i { "true" } else { "false" })
+                    v.on_click(.Eq(.Select(i)))
                     v.text(visuals.band_name(hz))
                 }
             }
         }
         v.div(id: "parameters") { v =>
-            let hz = "${b.hz} Hz"
-            let gain = "${visuals.gain_label(b.half_db)} dB"
-            let q = "${b.q10.to_f64()/10.0}"
-            v.label { v =>
-                v.text("Frequency"); v.tag("output") { v => v.text(hz) }
-                slider(mut v, "hz", "Frequency", .Hz, b.hz, visuals.min_hz(s.draft, s.selected), visuals.max_hz(s.draft, s.selected), hz)
-            }
-            v.label { v =>
-                v.text("Gain"); v.tag("output") { v => v.text(gain) }
-                slider(mut v, "gain", "Gain", .Gain, b.half_db, -12, 12, gain)
-            }
-            v.label { v =>
-                v.text("Q"); v.tag("output") { v => v.text(q) }
-                slider(mut v, "quality", "Q", .Quality, b.q10, 1, 100, q)
-            }
+            for field in visuals.FIELDS { stepper(mut v, s.editor.stepper(field)) }
         }
         v.p(class: "preview-note") { v => v.text(if s.bypass { "Effects bypassed. Turn bypass off to hear your edits." } else { "Edits are audible as you drag. Apply keeps the curve in this demo only." }) }
-        v.div(class: "row") { v =>
+        v.div(class: "eq-actions") { v =>
             v.button("cancel", "Cancel", .Cancel)
             v.button("apply", "Apply to demo", .Apply, class: "primary")
         }

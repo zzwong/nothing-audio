@@ -51,16 +51,20 @@ priv fn volume(mut v: web.View<Msg>, s: State) {
     v.div(class: "dial-panel") { v =>
         v.cls_text("span", "volume-label", if s.muted { "Muted" } else { "Volume" })
         v.div(class: "dial-row") { v =>
-            v.button("less", "−", .Adjust(.Volume, s.volume-visuals.VOLUME_STEP), label: "Decrease volume")
+            v.button("less", "−", .Volume(s.volume-visuals.VOLUME_STEP), label: "Decrease volume")
             v.div(key: "dial", id: "level", class: if s.muted { "muted" } else { "" }, title: "Drag up or down") { v =>
                 v.attr("style", "--level:${s.volume.to_f64()*2.7}deg")
                 v.on(web.POINTER_DOWN) { e => .Some(.Grab(e)) }
                 drag_handlers(mut v)
                 ticks(mut v, s.volume)
                 v.tag("output") { v => v.text("${s.volume}%") }
-                slider(mut v, "volume", "Volume", .Volume, s.volume, 0, 100, "${s.volume}%")
+                v.el("input", key: "volume", id: "volume", label: "Volume") { v =>
+                    v.attr("type", "range"); v.attr("min", "0"); v.attr("max", "100")
+                    v.attr("aria-valuetext", "${s.volume}%"); v.value("${s.volume}")
+                    v.on(web.INPUT) { e => .Some(.Volume(std.num.parse_i32(e.value) ?? return .None)) }
+                }
             }
-            v.button("more", "+", .Adjust(.Volume, s.volume+visuals.VOLUME_STEP), label: "Increase volume")
+            v.button("more", "+", .Volume(s.volume+visuals.VOLUME_STEP), label: "Increase volume")
         }
         v.el("button", id: "mute", key: "mute") { v =>
             v.on_click(.Mute); v.text(if s.muted { "Unmute" } else { "Mute" })
