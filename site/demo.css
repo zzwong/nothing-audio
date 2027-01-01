@@ -117,8 +117,13 @@
 .metadata select:hover, .metadata option { background:#343438 }
 .metadata small { font-size:13px; margin-top:4px }
 .routes { display:flex; align-items:center; gap:8px }
-.dock audio { min-width:0; width:100%; flex:1; color-scheme:dark; height:44px }
+.dock audio { min-width:0; width:100%; flex:1; color-scheme:dark; accent-color:var(--red); height:44px }
 .dock audio::-webkit-media-controls-panel { background:#303034 }
+/* Chromium ignores accent-color on audio. Tint only its native seek bar,
+   keeping the translucent buffered portion distinct from played audio. */
+.dock audio::-webkit-media-controls-timeline {
+  filter:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><filter id='seek'><feComponentTransfer result='rail'><feFuncA type='table' tableValues='0 .2 .35 1'/></feComponentTransfer><feFlood flood-color='%23ff6858'/><feComposite in2='rail' operator='in'/></filter></svg>#seek")
+}
 .dock img { border-radius:5px }
 #console .dock button { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; padding:0 }
 #console .routes button { border-radius:9px }
