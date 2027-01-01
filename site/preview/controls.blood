@@ -72,7 +72,7 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
         if headset.available(.Anc(.High), s) {
             let cancel = !(s.anc is .Some(.Off) | .Some(.Transparency))
             v.div(key: "noise") { v =>
-                v.tag("h3") { v => v.text("Noise control") }
+                v.tag("h3") { v => v.text("Noise control"); v.cls_text("span", "qualifier", "Simulated") }
                 v.div(id: "modes", class: "segments", role: "group", label: "Noise control") { v =>
                     choice(mut v, "Cancellation", .Anc(state.strength), cancel, true)
                     option(mut v, s, "Transparency", .Anc(.Transparency))
@@ -105,13 +105,13 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
         }
         if headset.available(.Spatial(.Off), s) {
             v.div(key: "space") { v =>
-                v.tag("h3") { v => v.text("Spatial audio") }
+                v.tag("h3") { v => v.text("Spatial audio"); v.cls_text("span", "qualifier", "Stereo preview") }
                 v.div(class: "segments", role: "group", label: "Spatial audio") { v =>
                     option(mut v, s, "Off", .Spatial(.Off))
                     option(mut v, s, "Concert", .Spatial(.Concert))
                     option(mut v, s, "Theatre", .Spatial(.Theatre))
                     option(mut v, s, "Fixed", .Spatial(.Fixed))
-                    option(mut v, s, "Head tracking", .Spatial(.Tracking))
+                    option(mut v, s, "Wide", .Spatial(.Tracking))
                 }
             }
         }

@@ -1,0 +1,48 @@
+namespace preview
+
+// Listening examples, not measurements of the firmware presets. Values are
+// half dB at the same eight centers used by the advanced editor.
+priv fn preset(eq: Option<headset.Equalizer>) -> Vec<headset.Band> {
+    let levels: [i32; 8] = match eq {
+        .Some(.Standard(.Bass)) => [10, 8, 2, -2, -2, 0, 0, 0]
+        .Some(.Standard(.Treble)) => [-2, -2, 0, 0, 0, 2, 7, 8]
+        .Some(.Standard(.Voice)) | .Some(.Listening(.Vocals)) => [-8, -6, -2, 1, 4, 6, 1, -3]
+        .Some(.Listening(.Rock)) => [4, 6, -2, -4, 0, 5, 4, 2]
+        .Some(.Listening(.Electronic)) => [9, 5, -2, -3, -1, 1, 5, 6]
+        .Some(.Listening(.Pop)) => [2, 3, -2, 1, 4, 3, 2, 1]
+        .Some(.Listening(.Classical)) => [3, 1, 0, 0, -2, -2, 2, 4]
+        _ => [0, 0, 0, 0, 0, 0, 0, 0]
+    }
+    let bands = headset.flat_curve()
+    for i in 0..bands.len() { bands[i].half_db = levels[i] }
+    bands
+}
+
+@derive(Copy, std.Json)
+priv struct Space { width: f32 = 1.0, send: f32 = 0.0, delay: f32 = 0.0 }
+
+priv fn space(mode: Option<headset.Spatial>) -> Space {
+    match mode {
+        .Some(.Fixed) => Space { width: 1.35, send: 0.14, delay: 0.00045 }
+        .Some(.Tracking) => Space { width: 1.55, send: 0.19, delay: 0.00068 }
+        .Some(.Concert) => Space { width: 1.42, send: 0.22, delay: 0.017 }
+        .Some(.Theatre) => Space { width: 1.62, send: 0.25, delay: 0.009 }
+        _ => Space {}
+    }
+}
+
+@derive(std.Json)
+priv struct Mix {
+    level: f32, trim: f32, bands: Vec<headset.Band>, spatial: Space, bypass: bool
+}
+
+priv fn mix(s: State) -> Mix {
+    let bands = if !s.draft.is_empty() { s.draft.clone() }
+        else if s.device.eq == .Some(.Advanced) { s.device.bands.clone() }
+        else { preset(s.device.eq) }
+    let level = if s.muted { 0.0 } else { s.volume.to_f32()/100.0 }
+    // Use the same peak scan as the device encoder. Overlapping boosts can
+    // add up to much more than the editor's six dB per-band limit.
+    let trim = std.f32.pow(10.0, headset.trim_db(bands)/20.0)
+    Mix { level, trim, bands: move bands, spatial: space(s.device.spatial), bypass: s.bypass }
+}

@@ -67,8 +67,15 @@ priv fn player(s: State, mut v: web.View<Msg>) {
         v.el("audio", key: "track", label: label) { v =>
             v.attr("controls", ""); v.attr("preload", "none")
             v.attr("src", track.src)
+            v.attr("data-mix", std.json.encode(mix(s)))
             v.link(track.src) { v => v.text("Listen to ${track.title} (MP3)") }
         }
+        v.el("button", key: "compare", id: "bypass", label: "Bypass effects", title: "Compare with the original without EQ or spatial audio") { v =>
+            v.attr("aria-pressed", if s.bypass { "true" } else { "false" })
+            v.on_click(.Bypass)
+            v.text(if s.bypass { "Bypassed" } else { "Bypass" })
+        }
+        v.cls_text("small", "audio-fallback", "Audio effects unavailable. Use the player’s volume control.")
         v.div(class: "routes") { v =>
             player_button(mut v, "source", "Simulated playback source", "M9 17V6l11-2v11M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0", .Open(.Source))
             player_button(mut v, "output", "Simulated system output", "M2 9h4l5-5v16l-5-5H2zM15 8q4 4 0 8M18 5q7 7 0 14", .Open(.Output))

@@ -109,7 +109,7 @@ priv fn editor(s: State, mut v: web.View<Msg>) {
                 slider(mut v, "quality", "Q", .Quality, b.q10, 1, 100, q)
             }
         }
-        v.p(class: "preview-note") { v => v.text("Preview only. Applying a curve changes the demo, not your headphones.") }
+        v.p(class: "preview-note") { v => v.text(if s.bypass { "Effects bypassed. Turn bypass off to hear your edits." } else { "Edits are audible as you drag. Apply keeps the curve in this demo only." }) }
         v.div(class: "row") { v =>
             v.button("cancel", "Cancel", .Cancel)
             v.button("apply", "Apply to demo", .Apply, class: "primary")

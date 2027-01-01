@@ -20,7 +20,9 @@ The app does not pair devices, update firmware, switch audio codecs, or replace 
 
 ## Advanced EQ
 
-The editor targets B170 and B192 only. **Only Apply to headphones sends the draft.** The preview graph models eight peaking filters at 44.1 kHz. The points show individual gains; the line shows the combined response. Overlapping filters can move the line away from a point. The graph is not a measurement or live audio processing.
+The editor targets B170 and B192 only. **Only Apply to headphones sends the draft.** The preview graph models eight peaking filters at 44.1 kHz. The points show individual gains; the line shows the combined response. Overlapping filters can move the line away from a point. The desktop graph is not a measurement or live audio processing.
+
+In the [browser demo](https://zzwong.github.io/nothing-audio/#try), the dial and mute affect the music alongside the player’s own volume. Advanced EQ edits are audible before you apply them. **Cancel** restores the previous sound. **Bypass** compares the original with the current EQ and spatial effects, keeping the volume and mute settings. Presets are illustrative, not measured device responses. Spatial modes use stereo widening and delayed crossfeed, not head tracking. ANC, transparency, routing and device switches are simulated. The demo never accesses a microphone or changes your headphones.
 
 | Parameter | Range | How to adjust |
 | --- | --- | --- |

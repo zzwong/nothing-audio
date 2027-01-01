@@ -26,7 +26,7 @@ priv fn viewer(s: State, mut v: web.View<Msg>, catalog: bool) {
             }
             if s.trying {
                 console(s, mut v)
-                v.cls_text("small", "disclaimer", "Only the player controls the music. Headphone settings and routing are simulated.")
+                v.cls_text("small", "disclaimer", "The dial, EQ and spatial effects change this track only. Noise control, routing and device switches are simulated.")
             } else {
                 v.div(class: "viewer-body") { v =>
                     v.div(class: "stage") { v =>

@@ -48,7 +48,7 @@ priv fn home(mut v: web.View<()>, wasm: str, driver: str, shell: str) {
     terminal(mut v)
     v.el("section", id: "try") { v =>
         v.h2 { v => v.text("Try the app in your browser") }
-        v.p { v => v.text("Choose a Studio Lab track and press play. Use the player to adjust the sound. The headphone dial, EQ and routing are simulated.") }
+        v.p { v => v.text("Press play, then try the volume dial, EQ and spatial effects. Bypass lets you compare with the original. Noise control, routing and device switches are simulated.") }
         v.mount(preview.app(), src: wasm, boot: .Visible)
         v.p(class: "note") { v =>
             v.text("Don’t see your model? ")
@@ -80,7 +80,9 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
     let driver = s.add_asset("driver.svg", "driver.svg")?
     let shell = s.add_asset("shell.svg", "shell.svg")?
     let wasm = s.add_asset("preview.wasm", "preview.wasm")?
+    let sound = s.add_asset("sound.js", "sound.js")?
     let head = web.Head {
+        more: [web.Head.Tag.script(sound)],
         title: "Nothing Audio for Linux", description: "A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.",
         icons: web.Icons { svg: "mark.svg" }, styles: [css.clone(), demo.clone()], color_scheme: "dark", canonical: s.canonical("/")
     }
@@ -93,7 +95,7 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
     for slug in GUIDES {
         let styles: Vec<str> = [css.clone()]
         if slug == "device-research" { styles.push(demo.clone()) }
-        guide(mut s, slug, move styles, wasm)?
+        guide(mut s, slug, move styles, wasm, sound)?
     }
     let license = std.sys.Fs.read_text("../LICENSE")?
     let notices = std.sys.Fs.read_text("../THIRD_PARTY.md")?

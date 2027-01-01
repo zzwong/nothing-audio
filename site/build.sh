@@ -30,7 +30,7 @@ install -m644 out/assets/* ../docs/assets/
 install -m644 out/*.html out/sitemap.xml out/licenses.txt ../docs/
 for file in ../docs/assets/*; do
     name=${file##*/}
-    if [[ $name =~ ^(site|demo|driver|shell|preview|blood-[a-z]+)\.[a-f0-9]{12}\.(css|js|wasm|svg)$ && ! -f out/assets/$name ]]; then
+    if [[ $name =~ ^(site|demo|driver|shell|preview|sound|blood-[a-z]+)\.[a-f0-9]{12}\.(css|js|wasm|svg)$ && ! -f out/assets/$name ]]; then
         rm -- "$file"
     fi
 done

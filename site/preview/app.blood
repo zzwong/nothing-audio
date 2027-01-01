@@ -11,6 +11,7 @@ pub struct State {
     trying: bool = false
     pub volume: i32 = 64
     pub muted: bool = false
+    pub bypass: bool = false
     player: Player = Player {}
     pub strength: headset.Anc = .High
     pub draft: Vec<headset.Band> = []
@@ -24,7 +25,7 @@ priv enum Drag { Product(i32, f32, i32), Dial(i32, f32, i32), Band(i32, u64, hea
 pub enum Parameter { Hz, Gain, Quality, Volume }
 pub enum Msg {
     Search(str), Inspect(str), Close, Closed, Try, Color(u64), Turn(i32), Case, Part(u64), Rotate(web.PointerEvent),
-    Model(str), Setting(headset.Action), Mute, Edit, Cancel, Apply, Flat, Playback(Transport),
+    Model(str), Setting(headset.Action), Mute, Bypass, Edit, Cancel, Apply, Flat, Playback(Transport),
     Select(u64), Adjust(Parameter, i32), Nudge(u64, i32, i32),
     Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), Move(web.PointerEvent), Release(i32)
 }
@@ -100,10 +101,14 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             next.viewing = s.viewing
             next.trying = s.trying
             next.player.track = s.player.track
+            next.volume = s.volume
+            next.muted = s.muted
+            next.bypass = s.bypass
             s = move next
         }
         .Setting(a) => change(mut s, a)
         .Mute => s.muted = !s.muted
+        .Bypass => s.bypass = !s.bypass
         .Playback(event) => playback(mut s.player, event)
         .Edit => if headset.available(.Apply, s.device) {
             s.draft = s.device.bands.clone()

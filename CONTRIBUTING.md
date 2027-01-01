@@ -40,7 +40,7 @@ The UI run needs Xvfb, XTest, ImageMagick, FFmpeg with `libx264`, Mesa lavapipe,
 
 GitHub Pages serves `docs/` directly. Run `./site/build.sh` with Blood 0.0.29 and `wasm-ld` after changing the guides, site or headset logic. Commit the generated HTML and hashed assets with the source. To preview, serve `docs/` at `/nothing-audio/` on a local HTTP server, not a `file:` URL.
 
-The [site generator](site/generator) uses Blood Web and `md` to turn the repository guides into HTML. The [browser preview and device filter](site/preview) compile to a single import-free WebAssembly module. The preview uses the desktop’s `headset` library, not the Linux host. The build stages that library inside the separate site workspace and uses the pinned Blood Web runtime. No npm packages or JavaScript build tools are required.
+The [site generator](site/generator) uses Blood Web and `md` to turn the repository guides into HTML. The [browser preview and device filter](site/preview) compile to a single import-free WebAssembly module. The preview uses the desktop’s `headset` library, not the Linux host. The build stages that library inside the separate site workspace and uses the pinned Blood Web runtime. [sound.js](site/sound.js) connects the native media element to Web Audio because Blood Web’s sequencer has no media input. The [Blood mix](site/preview/sound.blood) supplies the filter parameters, spatial settings, bypass and gain. No npm packages or JavaScript build tools are required.
 
 ## Send a change
 

@@ -14,7 +14,7 @@ priv fn article(source: str) -> str {
     html.replace("</table>", "</table></div>")
 }
 
-priv fn guide(mut s: web.build.Site, slug: str, move styles: Vec<str>, wasm: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn guide(mut s: web.build.Site, slug: str, move styles: Vec<str>, wasm: str, sound: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let source = std.sys.Fs.read_text("../docs/$slug.md")?
     let title = match slug {
         "build" => "Install and update", "device-research" => "Supported devices", "cli" => "CLI reference",
@@ -22,7 +22,9 @@ priv fn guide(mut s: web.build.Site, slug: str, move styles: Vec<str>, wasm: str
     }
     let route = "/$slug.html"
     let full_title = "$title · Nothing Audio for Linux"
-    let head = web.Head { title: full_title, styles: move styles,
+    let scripts: Vec<web.Head.Tag> = []
+    if slug == "device-research" { scripts.push(web.Head.Tag.script(sound)) }
+    let head = web.Head { title: full_title, styles: move styles, more: move scripts,
         icons: web.Icons { svg: "mark.svg" }, color_scheme: "dark", canonical: s.canonical(route) }
     let html = article(source)
     s.add_page(route, head) { v =>

@@ -1,0 +1,65 @@
+namespace preview
+
+test "draft edits are live, cancel restores the preset and apply keeps the draft" {
+    let demo = web.TestApp.new(app(), Props {})?
+    let flat = headset.flat_curve()
+    assert mix(demo.state()).bands == flat
+    demo.send(.Setting(.Preset(.Bass)))
+    let bass = mix(demo.state())
+    assert headset.response(bass.bands, 70.0) > 3.0
+    demo.send(.Edit)
+    demo.send(.Adjust(.Gain, -10))
+    assert mix(demo.state()).bands[4].half_db == -10
+    demo.send(.Cancel)
+    assert mix(demo.state()).bands == bass.bands
+    demo.send(.Edit)
+    demo.send(.Adjust(.Gain, 9))
+    demo.send(.Adjust(.Hz, 1300))
+    demo.send(.Adjust(.Quality, 25))
+    let before = mix(demo.state())
+    assert before.bands[4] == headset.Band { hz: 1300, half_db: 9, q10: 25 }
+    demo.send(.Apply)
+    assert mix(demo.state()).bands == before.bands
+    demo.send(.Setting(.Bypass))
+    assert mix(demo.state()).bands == flat
+}
+
+test "bypass leaves level and settings intact; selecting a model cannot unmute" {
+    let demo = web.TestApp.new(app(), Props {})?
+    demo.send(.Adjust(.Volume, 37))
+    demo.send(.Setting(.Spatial(.Fixed)))
+    demo.send(.Setting(.Preset(.Treble)))
+    let wet = mix(demo.state())
+    assert wet.spatial.width > 1.0 && wet.spatial.send > 0.0
+    assert headset.response(wet.bands, 9000.0) > 3.0
+    assert demo.click("dock/compare")
+    let dry = mix(demo.state())
+    assert dry.bypass && dry.level == wet.level && dry.bands == wet.bands
+    demo.send(.Mute)
+    demo.send(.Model("B175"))
+    assert mix(demo.state()).level == 0.0 && demo.state().bypass
+    demo.send(.Mute)
+    assert mix(demo.state()).level == wet.level
+    demo.send(.Bypass)
+    demo.send(.Setting(.Spatial(.Theatre)))
+    assert mix(demo.state()).spatial.delay > 0.0
+    for item in visuals.GENRES {
+        demo.send(.Setting(item.action))
+        assert mix(demo.state()).bands != headset.flat_curve()
+    }
+}
+
+test "noise controls do not change the signal; overlapping boosts get headroom" {
+    let demo = web.TestApp.new(app(), Props {})?
+    let initial = std.json.encode(mix(demo.state()))
+    demo.send(.Setting(.Anc(.Transparency)))
+    assert std.json.encode(mix(demo.state())) == initial
+    demo.send(.Edit)
+    for i in 0..8 {
+        demo.send(.Select(i))
+        demo.send(.Adjust(.Quality, 1))
+        demo.send(.Adjust(.Gain, 12))
+    }
+    let boosted = mix(demo.state())
+    assert boosted.trim > 0.0 && boosted.trim < 0.5
+}
