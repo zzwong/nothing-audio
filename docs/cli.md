@@ -17,7 +17,7 @@ Use `battery` for periodic status bars; it reads only the aggregate percentage f
 
 ## Agent skill
 
-Current source builds bundle a [portable skill](https://agentskills.io/specification) for reading battery levels, checking compatibility and safely changing one setting at a time. The v0.1.0 download does not include it. [Build from source](build.md) if `nothing-audio --help` doesn’t list `skills`.
+Version 0.2.0 includes a [portable skill](https://agentskills.io/specification) for reading battery levels, checking compatibility and safely changing one setting at a time. [Update the app](build.md#quick-install) if `nothing-audio --help` doesn’t list `skills`.
 
 ```sh
 nothing-audio skills list --json

@@ -34,11 +34,11 @@ priv fn cover(mut v: web.View<()>, driver: str, shell: str) {
             }
             v.p { v => v.text("Adjust noise cancellation and EQ on Nothing and CMF headphones, earbuds and neckbands. Use the desktop app or the command line.") }
             v.div(class: "actions") { v =>
-                v.link("$REPO/releases/download/v0.1.0/nothing-audio-v0.1.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux") }
+                v.link("$REPO/releases/download/v0.2.0/nothing-audio-v0.2.0-linux-x86_64.tar.gz", class: "primary") { v => v.text("Download for Linux") }
                 link(mut v, "#try", "Try the demo")
             }
             v.tag("small") { v =>
-                link(mut v, "$REPO/releases/tag/v0.1.0", "Version 0.1.0")
+                link(mut v, "$REPO/releases/tag/v0.2.0", "Version 0.2.0")
                 v.text(" requires x86-64 and glibc 2.38 or later. ")
                 link(mut v, "build.html", "Install guide")
             }

@@ -13,7 +13,7 @@ curl -fsSL https://zzwong.github.io/nothing-audio/install.sh -o &quot;$installer
 less &quot;$installer&quot;
 bash &quot;$installer&quot;
 rm -f &quot;$installer&quot;</code></pre>
-<p>Alternatively, download both the archive and its <code>.sha256</code> file from the same release. Run <code>sha256sum -c nothing-audio-v0.1.0-linux-x86_64.tar.gz.sha256</code> before extracting it. Run <code>./bin/nothing-audio --help</code> or <code>./install.sh</code> inside the extracted directory. Remove an installation with <code>~/.local/lib/nothing-audio/install.sh --remove</code>.</p>
+<p>Alternatively, download both the archive and its <code>.sha256</code> file from the same release. Run <code>sha256sum -c nothing-audio-v0.2.0-linux-x86_64.tar.gz.sha256</code> before extracting it. Run <code>./bin/nothing-audio --help</code> or <code>./install.sh</code> inside the extracted directory. Remove an installation with <code>~/.local/lib/nothing-audio/install.sh --remove</code>.</p>
 <h2 id="1-install-the-dependencies">1. Install the dependencies</h2>
 <p>On Fedora 44, the development packages and desktop tools are:</p>
 <pre><code class="language-sh">sudo dnf install git gcc clang lld systemd-devel dbus-devel wayland-devel \

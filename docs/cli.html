@@ -30,7 +30,7 @@
 </table></div>
 <p>Use <code>battery</code> for periodic status bars; it reads only the aggregate percentage from BlueZ. Use <code>status</code> for a product ID, a model name and individual earbud and case levels. Reserve <code>status</code> for explicit refreshes: the headphones can refuse a second control connection while another client is active.</p>
 <h2 id="agent-skill">Agent skill</h2>
-<p>Current source builds bundle a <a href="https://agentskills.io/specification">portable skill</a> for reading battery levels, checking compatibility and safely changing one setting at a time. The v0.1.0 download does not include it. <a href="build.html">Build from source</a> if <code>nothing-audio --help</code> doesn’t list <code>skills</code>.</p>
+<p>Version 0.2.0 includes a <a href="https://agentskills.io/specification">portable skill</a> for reading battery levels, checking compatibility and safely changing one setting at a time. <a href="build.html#quick-install">Update the app</a> if <code>nothing-audio --help</code> doesn’t list <code>skills</code>.</p>
 <pre><code class="language-sh">nothing-audio skills list --json
 nothing-audio skills show nothing-audio
 nothing-audio skills install nothing-audio --agent pi --dry-run

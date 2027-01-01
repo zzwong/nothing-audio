@@ -154,7 +154,9 @@ main > #demo { max-width:940px }
 /* Browser audio with simulated desktop routing */
 .dock { grid-column:1/-1; background:#202023; display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:15px; position:relative }
 .dock img { width:52px; height:52px }
-.metadata { width:183px; font-size:15px }
+.metadata { width:155px; min-width:0; font-size:15px }
+.metadata select { padding:2px 4px; margin-left:-4px; font-weight:650; max-width:100%; background:transparent }
+.metadata select:hover, .metadata option { background:#343438 }
 .metadata small { font-size:13px; margin-top:4px }
 .routes { display:flex; align-items:center; gap:8px }
 .dock audio { min-width:0; width:100%; flex:1; color-scheme:dark; height:44px }

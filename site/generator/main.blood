@@ -48,7 +48,7 @@ priv fn home(mut v: web.View<()>, wasm: str, driver: str, shell: str) {
     terminal(mut v)
     v.el("section", id: "try") { v =>
         v.h2 { v => v.text("Try the app in your browser") }
-        v.p { v => v.text("Press play to hear Cold Relay. Use the player to adjust the sound. The headphone dial, EQ and routing are simulated and won’t change the track or your device.") }
+        v.p { v => v.text("Choose a Studio Lab track and press play. Use the player to adjust the sound. The headphone dial, EQ and routing are simulated.") }
         v.mount(preview.app(), src: wasm, boot: .Visible)
         v.p(class: "note") { v =>
             v.text("Don’t see your model? ")

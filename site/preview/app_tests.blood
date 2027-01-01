@@ -59,8 +59,15 @@ test "mode graphics track capabilities and the dial changes in two percent steps
 test "the browser owns opt-in playback and the demo only simulates routing" {
     let demo = web.TestApp.new(app(), Props {})?
     let html = demo.render_html()
-    assert html.contains("<audio") && html.contains("audio/cold-relay.mp3")
+    assert html.contains("<audio") && html.contains("audio/hinge.mp3")
     assert html.contains("preload=\"none\"") && html.contains("controls") && !html.contains("autoplay")
+    demo.send(.Playback(.Track(1)))
+    assert demo.render_html().contains("audio/ballast.mp3")
+    demo.send(.Model("B175"))
+    assert demo.state().player.track == 1
+    demo.send(.Playback(.Track(2)))
+    demo.send(.Playback(.Track(99)))
+    assert demo.render_html().contains("audio/pressure.mp3")
     assert demo.click("dock/output")
     assert demo.click("dock/Laptop speakers")
     assert demo.state().player.speakers && demo.state().player.menu is .None

@@ -28,7 +28,7 @@ bash "$installer"
 rm -f "$installer"
 ```
 
-Alternatively, download both the archive and its `.sha256` file from the same release. Run `sha256sum -c nothing-audio-v0.1.0-linux-x86_64.tar.gz.sha256` before extracting it. Run `./bin/nothing-audio --help` or `./install.sh` inside the extracted directory. Remove an installation with `~/.local/lib/nothing-audio/install.sh --remove`.
+Alternatively, download both the archive and its `.sha256` file from the same release. Run `sha256sum -c nothing-audio-v0.2.0-linux-x86_64.tar.gz.sha256` before extracting it. Run `./bin/nothing-audio --help` or `./install.sh` inside the extracted directory. Remove an installation with `~/.local/lib/nothing-audio/install.sh --remove`.
 
 ## 1. Install the dependencies
 

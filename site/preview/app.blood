@@ -99,6 +99,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             let next = init(Props { model: move id })
             next.viewing = s.viewing
             next.trying = s.trying
+            next.player.track = s.player.track
             s = move next
         }
         .Setting(a) => change(mut s, a)

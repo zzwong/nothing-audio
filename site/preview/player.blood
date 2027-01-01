@@ -1,8 +1,16 @@
 namespace preview
 
+priv struct Track { title: str, src: str, duration: str }
+priv const TRACKS: [Track; 3] = [
+    Track { title: "Hinge", src: "audio/hinge.mp3", duration: "0:40" },
+    Track { title: "Ballast", src: "audio/ballast.mp3", duration: "2:08" },
+    Track { title: "Pressure", src: "audio/pressure.mp3", duration: "0:26" }
+]
+
 // Playback belongs to the browser. Only the Linux routing menus are simulated.
 @derive(Copy)
 priv struct Player {
+    track: u64 = 0
     speakers: bool = false
     automatic: bool = true
     menu: Option<Menu> = .None
@@ -10,10 +18,11 @@ priv struct Player {
 @derive(Copy, Eq)
 priv enum Menu { Source, Output }
 @derive(Copy)
-priv enum Transport { Open(Menu), Choose(bool), Dismiss }
+priv enum Transport { Track(u64), Open(Menu), Choose(bool), Dismiss }
 
 priv fn playback(mut p: Player, event: Transport) {
     match event {
+        .Track(i) => if i < TRACKS.len() { p.track = i }
         .Open(menu) => p.menu = if p.menu == .Some(menu) { .None } else { .Some(menu) }
         .Choose(first) => {
             if p.menu == .Some(.Source) { p.automatic = first }
@@ -41,19 +50,24 @@ priv fn menu_item(mut v: web.View<Msg>, name: str, first: bool, selected: bool) 
 
 priv fn player(s: State, mut v: web.View<Msg>) {
     let p = s.player
+    let track = TRACKS[p.track]
     v.div(key: "dock", class: "dock") { v =>
         v.on(web.KEY_DOWN) { e => if e.key == "Escape" { .Some(.Playback(.Dismiss)) } else { .None } }
-        v.el("img", decorative: true) { v => v.attr("src", "images/cold-relay.svg"); v.attr("alt", "") }
+        v.el("img", decorative: true) { v => v.attr("src", "images/studio-lab.svg"); v.attr("alt", "") }
         v.div(class: "metadata") { v =>
-            v.tag("strong") { v => v.text("Cold Relay") }
-            v.tag("small") { v => v.text("Original track · 1:36") }
+            v.select(key: "track-picker", id: "track-picker", label: "Choose a track") { v =>
+                v.on_change { move value => .Playback(.Track(std.num.parse_u64(value) ?? p.track)) }
+                for i in 0..TRACKS.len() { v.option("$i", TRACKS[i].title, i == p.track) }
+            }
+            v.tag("small") { v => v.text("Studio Lab · ${track.duration}") }
         }
         // Keep the same element through UI edits so the browser retains its
         // position, volume, buffered data and keyboard focus.
-        v.el("audio", key: "track", label: "Play Cold Relay") { v =>
+        let label = "Play ${track.title}"
+        v.el("audio", key: "track", label: label) { v =>
             v.attr("controls", ""); v.attr("preload", "none")
-            v.attr("src", "audio/cold-relay.mp3")
-            v.link("audio/cold-relay.mp3") { v => v.text("Listen to Cold Relay (MP3)") }
+            v.attr("src", track.src)
+            v.link(track.src) { v => v.text("Listen to ${track.title} (MP3)") }
         }
         v.div(class: "routes") { v =>
             player_button(mut v, "source", "Simulated playback source", "M9 17V6l11-2v11M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0", .Open(.Source))

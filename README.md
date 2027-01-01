@@ -50,7 +50,7 @@ nothing-audio status --json  # Read device settings as JSON
 nothing-audio desktop        # Open the desktop app
 ```
 
-The [CLI reference](docs/cli.md) covers settings changes, JSON fields and exit codes. Current source builds also include an optional [agent skill](docs/cli.md#agent-skill) for Pi, Claude Code and Codex. The v0.1.0 download predates these commands.
+The [CLI reference](docs/cli.md) covers settings changes, JSON fields and exit codes. Version 0.2.0 includes an optional [agent skill](docs/cli.md#agent-skill) for Pi, Claude Code and Codex.
 
 ## Development
 
