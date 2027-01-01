@@ -115,7 +115,7 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
         connection(mut v, d)
         let title = device_title(s)
         label(mut v, title, if title.len() > 17 { 19.0 } else { 23.0 }, 0x1a1a1d, ui.FACE_SEMIBOLD)
-        device_art(mut v, s)
+        device_art(mut v, d)
         v.row("battery", ui.Box { gap: 3.0, align: .Center }) { mut v =>
             if has_batteries(s) {
                 v.space()
@@ -154,14 +154,17 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
 priv fn device_strip(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 16.0 })
     v.row("equipment", ui.Box { style: paper, pad: ui.Insets.all(14.0), gap: 12.0, align: .Center }) { mut v =>
-        if width >= 560.0 { device_art(mut v, d.status) }
+        if width >= 560.0 { device_art(mut v, d) }
         v.col("info", ui.Box { gap: 9.0 }) { mut v =>
             connection(mut v, d)
             let name = device_title(d.status)
             label(mut v, name, if width < 400.0 || name.len() > 17 { 16.0 } else { 21.0 }, 0x171719, ui.FACE_SEMIBOLD)
             if has_batteries(d.status) { label(mut v, parts_label(d.status), 11.0, 0x424247, ui.FACE_MONO) }
             else if d.status.battery is .Some(level) { label(mut v, "Battery $level%", 13.0, 0x424247, ui.FACE_MEDIUM) }
-            paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false)
+            v.row("device-actions", ui.Box { gap: 4.0 }) { mut v =>
+                paper_button(mut v, "refresh", "Refresh", 76.0, .Click(.Read), false)
+                if width < 560.0 && d.status.profile() is .Some(_) { paper_button(mut v, "view", "View", 54.0, .Inspect(.Open), false) }
+            }
         }
         if d.track.volume >= 0 && d.status.profile() is .Some(_) {
             v.col("output", ui.Box { w: .Fixed(90.0), align: .Center }) { mut v =>

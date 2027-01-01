@@ -219,3 +219,55 @@ main > #demo { max-width:940px }
   #console #tuning button { flex-basis:40%; min-height:60px }
   #console .toggles button { gap:8px }
 }
+
+button.model { background:none; text-align:left; padding:0; border-radius:4px }
+button.model:hover { text-decoration:underline; text-underline-offset:3px }
+button.model:hover img { outline:2px solid var(--red) }
+#console .device .inspect { background:transparent; display:grid; place-items:center; padding:0; border-radius:12px }
+#console .device .inspect:hover { background:#d9d8d2 }
+.inspect svg { width:166px; height:140px }
+.inspect span { font-size:.8rem; text-decoration:underline; text-underline-offset:3px }
+.viewer { background:#18181b; color:var(--ink); border:1px solid var(--edge); border-radius:22px; padding:20px; width:min(810px,96vw); max-width:96vw; max-height:94dvh; overscroll-behavior:contain; font-size:1rem; line-height:1.45 }
+.viewer::backdrop { background:rgb(0 0 0 / 72%) }
+body:has(.viewer[open]) { overflow:hidden }
+.viewer-top,.viewer-body,.finishes,.angles,.parts { display:flex; gap:10px; align-items:center }
+.viewer-top { justify-content:space-between; margin-bottom:16px; font-size:1.15rem }
+.viewer-top button,.specimen button,.angles button { border-radius:32px; font-size:.9rem; padding:.56rem .9rem }
+.viewer-body { gap:24px }
+.stage { background:var(--stock); flex:1; min-width:0; border-radius:15px; padding:10px 10px 18px; color:var(--carbon) }
+#turntable { touch-action:pan-y; cursor:grab; user-select:none }
+#turntable:active { cursor:grabbing }
+#turntable svg { display:block; width:100%; max-height:52vh; pointer-events:none }
+.angles { justify-content:center; gap:3px }
+.angles button { background:none; color:inherit }
+.angles button:hover { background:#d7d6d1 }
+.angles button:focus-visible { outline-color:var(--carbon) }
+.angles [aria-pressed=true] { background:var(--carbon); color:white }
+.specimen { width:18rem; padding-right:6px }
+.finishes { margin:0 0 20px 4px; flex-wrap:wrap; font-size:.9rem }
+.finishes button { width:30px; height:30px; padding:0; outline:1px solid #737378; outline-offset:2px }
+.finishes [aria-pressed=true] { outline:2px solid var(--red) }
+.finishes button:focus-visible { box-shadow:0 0 0 6px white }
+.parts { flex-wrap:wrap; gap:6px; margin-top:22px }
+.parts [aria-pressed=true] { background:var(--ink); color:var(--carbon) }
+.specimen p { margin:.8rem 0 0; min-height:3.4em; color:var(--muted) }
+.specimen .primary { margin-top:24px; width:100%; padding:.8rem }
+.viewer.trying { width:min(1000px,97vw); overflow-wrap:normal }
+.viewer .strength::before { white-space:nowrap }
+.viewer .device select { text-overflow:ellipsis }
+.disclaimer { text-align:center; margin-top:14px }
+@media(max-width:800px){
+  .inspect svg,.inspect img { display:none }
+  #console .device .inspect { justify-items:start }
+}
+@media(max-width:740px){
+  .viewer { padding:14px }
+  .viewer-top { margin-bottom:10px; font-size:1rem }
+  .viewer-body { flex-direction:column; gap:16px }
+  .stage,.specimen { width:100%; padding-right:0 }
+  .stage { padding:6px 6px 10px }
+  #turntable svg { max-height:32dvh }
+  .specimen p { min-height:0; font-size:.9rem }
+  .specimen .primary,.parts { margin-top:14px }
+  .finishes { margin-bottom:14px }
+}

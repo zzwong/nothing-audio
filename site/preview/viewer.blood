@@ -1,0 +1,86 @@
+namespace preview
+
+priv fn illustration(mut v: web.View<Msg>, s: State) {
+    v.el("svg", decorative: true) { v =>
+        v.attr("viewBox", "0 0 166 140")
+        v.attr("fill", "none")
+        v.attr("stroke-linecap", "round")
+        visuals.product(s.model, s.look) { path, width, rgb =>
+            v.el("path") { v =>
+                v.attr("d", product_path(path))
+                v.attr("stroke", css_color(rgb))
+                v.attr("stroke-width", "$width")
+            }
+        }
+    }
+}
+
+priv fn viewer(s: State, mut v: web.View<Msg>, catalog: bool) {
+    let p = s.device.profile() ?? return
+    v.el("dialog", key: "viewer", class: if s.trying { "viewer trying" } else { "viewer" }, label: p.name) { v =>
+        v.on_close(.Closed)
+        if s.viewing {
+            v.div(class: "viewer-top") { v =>
+                v.tag("strong") { v => v.text(p.name) }
+                v.button("done", "Close", .Close)
+            }
+            if s.trying {
+                console(s, mut v)
+                v.cls_text("small", "disclaimer", "Silent demo. No changes are sent to your device.")
+            } else {
+                v.div(class: "viewer-body") { v =>
+                    v.div(class: "stage") { v =>
+                        v.div(key: "turntable", id: "turntable") { v =>
+                            v.on(web.POINTER_DOWN) { e => .Some(.Rotate(e)) }
+                            drag_handlers(mut v)
+                            illustration(mut v, s)
+                        }
+                        v.div(class: "angles", role: "group", label: "Viewing angle") { v =>
+                            for i in 0..3 {
+                                v.el("button", key: ["left", "front", "right"][i]) { v =>
+                                    let angle = i.to_i32()-1
+                                    v.attr("aria-pressed", if angle == s.look.angle { "true" } else { "false" })
+                                    v.on_click(.Turn(angle))
+                                    v.text(["Left", "Front", "Right"][i])
+                                }
+                            }
+                        }
+                    }
+                    v.div(class: "specimen") { v =>
+                        finishes(s, mut v)
+                        if visuals.has_case(p.shape) { v.button("case", if s.look.closed { "Open case" } else { "Close case" }, .Case) }
+                        let parts = visuals.controls(s.model)
+                        if !parts.is_empty() {
+                            v.div(class: "parts", role: "group", label: "Physical controls") { v =>
+                                for i in 0..parts.len() {
+                                    v.el("button", key: parts[i].name) { v =>
+                                        v.attr("aria-pressed", if s.look.control == i { "true" } else { "false" })
+                                        v.on_click(.Part(i)); v.text(parts[i].name)
+                                    }
+                                }
+                            }
+                            v.p(role: "status") { v => v.text(parts[s.look.control].detail) }
+                        }
+                        if catalog { v.button("try-model", "Try this device", .Try, class: "primary") }
+                        else { v.button("back", "Back to the demo", .Close, class: "primary") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn finishes(s: State, mut v: web.View<Msg>) {
+    let colors = visuals.finishes(s.model)
+    v.div(class: "finishes", role: "group", label: "Illustration color") { v =>
+        for i in 0..colors.len() {
+            let name = visuals.finish_name(colors[i])
+            v.el("button", key: name, label: name, title: name) { v =>
+                v.attr("style", "background:${css_color(visuals.swatch(colors[i]))}")
+                v.attr("aria-pressed", if i == s.look.color { "true" } else { "false" })
+                v.on_click(.Color(i))
+            }
+        }
+        v.span { v => v.text(visuals.finish_name(visuals.finish(s.model, s.look))) }
+    }
+}

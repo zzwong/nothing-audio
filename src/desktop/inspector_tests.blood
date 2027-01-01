@@ -1,0 +1,21 @@
+namespace nothing
+
+test "the product viewer changes only the illustration and closes on a target change" {
+    let d = Desktop { target: 42, status: headset.Status { connected: true, model: .Some("B172") } }
+    inspect(mut d, .Open)
+    inspect(mut d, .Color(1))
+    inspect(mut d, .Case)
+    inspect(mut d, .Turn(1))
+    inspect(mut d, .Control(1))
+    assert d.inspecting && d.look.closed && d.look.angle == 1 && d.look.control == 1
+    assert visuals.finish(d.illustrated, d.look) == .Blue
+    assert d.dispatch.waiting.is_empty() && d.dispatch.active is .None
+    inspect(mut d, .Close)
+    inspect(mut d, .Open)
+    assert d.look.color == 1
+    d.dispatch.active = .Some(.Read)
+    finish_job(mut d, WorkerReply { target: 45, status: headset.Status { connected: true, model: .Some("B192") } })
+    assert !d.inspecting
+    inspect(mut d, .Open)
+    assert d.look.color == 0 && !d.look.closed && d.look.control == 0
+}

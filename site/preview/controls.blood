@@ -13,6 +13,11 @@ priv fn theme() -> str {
 }
 
 priv fn draw(s: State, mut v: web.View<Msg>) {
+    console(s, mut v)
+    viewer(s, mut v, false)
+}
+
+priv fn console(s: State, mut v: web.View<Msg>) {
     v.div(id: "console") { v =>
         v.attr("style", theme())
         equipment(s, mut v)
@@ -94,6 +99,7 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
                 v.button("bypass", "Return to presets", .Setting(.Bypass))
             } else {
                 for item in visuals.PRESETS { option(mut v, s, item.label, item.action) }
+                if s.profile() is .Some(p) && p.shape == .Clip { v.text("Listening preset: Rock (read only)") }
                 for item in visuals.GENRES { option(mut v, s, item.label, item.action) }
             }
         }
@@ -102,6 +108,8 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
                 v.tag("h3") { v => v.text("Spatial audio") }
                 v.div(class: "segments", role: "group", label: "Spatial audio") { v =>
                     option(mut v, s, "Off", .Spatial(.Off))
+                    option(mut v, s, "Concert", .Spatial(.Concert))
+                    option(mut v, s, "Theatre", .Spatial(.Theatre))
                     option(mut v, s, "Fixed", .Spatial(.Fixed))
                     option(mut v, s, "Head tracking", .Spatial(.Tracking))
                 }

@@ -36,6 +36,7 @@ priv fn reset_dispatch(mut d: Desktop, move status: headset.Status) {
     // Failure or disconnection invalidates queued writes. Never replay them.
     d.dispatch = Dispatch {}
     d.target = 0
+    d.inspecting = false
     d.status = move status
     close_editor(mut d)
 }
@@ -77,6 +78,7 @@ priv fn finish_job(mut d: Desktop, move reply: WorkerReply) {
         }
         d.status.battery = next.battery
     } else {
+        if d.target != reply.target || d.status.model != next.model { d.inspecting = false }
         d.target = reply.target
         d.status = move next
         d.last_anc = if d.status.profile() is .Some(p) && p.noise == .Full { .Adaptive } else { .High }

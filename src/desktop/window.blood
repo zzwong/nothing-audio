@@ -41,6 +41,7 @@ priv fn window(d: Desktop, mut v: ui.View<Msg>, framed: bool) {
     v.col("window", ui.Box { h: .Fill, style: base }) { mut v =>
         if framed { titlebar(mut v) }
         let height = v.height() - (if framed { TITLEBAR_HEIGHT } else { 0.0 })
-        draw(d, mut v, height)
+        if d.inspecting && d.status.model is .Some(id) && id == d.illustrated { inspector(mut v, d, height) }
+        else { draw(d, mut v, height) }
     }
 }

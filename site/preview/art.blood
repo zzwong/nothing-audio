@@ -76,18 +76,25 @@ priv fn equipment(s: State, mut v: web.View<Msg>) {
         }
         v.select(key: "model", id: "model", label: "Simulated device") { v =>
             v.on_change { move id => .Model(move id) }
-            for id in MODELS {
-                if headset.product(id) is .Some(p) { v.option(id, p.name.replace("Nothing ", ""), id == s.model) }
+            let current = visuals.design(s.model)
+            for id in visuals.MODELS {
+                if headset.product(id) is .Some(p) {
+                    v.option(if id == current { s.model } else { id }, p.name.replace("Nothing ", ""), id == current)
+                }
             }
         }
-        if s.device.profile() is .Some(product) {
-            v.el("img") { v =>
-                v.attr("src", image_path(product.shape)); v.attr("alt", "")
-                v.attr("width", "166"); v.attr("height", "140")
-            }
+        v.el("button", key: "inspect", class: "inspect", label: "View device and colors") { v =>
+            v.on_click(.Inspect(s.model.clone()))
+            if s.look.color == 0 && !s.look.closed && s.look.angle == 0 {
+                v.el("img") { v =>
+                    v.attr("src", image_path(s.model)); v.attr("alt", "")
+                    v.attr("width", "166"); v.attr("height", "140")
+                }
+            } else { illustration(mut v, s) }
+            v.span { v => v.text("View device") }
         }
         v.div(class: "battery row") { v =>
-            if s.model == "B192" || s.model == "B164" {
+            if s.device.profile() is .Some(p) && !visuals.has_case(p.shape) {
                 v.text("Battery"); v.el("span", decorative: true) { _v => }; v.text("74%")
             } else { v.text("L 95%　R 70%　Case 38%") }
         }

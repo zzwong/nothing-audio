@@ -12,21 +12,38 @@ priv fn parts_label(s: headset.Status) -> str {
 
 priv fn has_batteries(s: headset.Status) -> bool { s.left is .Some(_) || s.right is .Some(_) || s.case_battery is .Some(_) }
 
-priv fn paint_product(mut c: ui.canvas.Ctx, shape: headset.Shape) {
-    visuals.product(shape) { path, width, rgb =>
+priv fn paint_product(mut c: ui.canvas.Ctx, id: str, look: visuals.Display, k: f32) {
+    visuals.product(id, look) { path, width, rgb =>
         match path {
-            .Line(x, y, x2, y2) => line(mut c, x, y, x2, y2, width, rgb)
-            .Arc(x, y, r, start, end) => c.arc(ui.canvas.Pt.new(x, y), r, start, end, stroke(rgb, width))
-            .Quad(x, y, cx, cy, x2, y2) => c.quad_bezier(ui.canvas.Pt.new(x, y), ui.canvas.Pt.new(cx, cy), ui.canvas.Pt.new(x2, y2), stroke(rgb, width))
+            .Line(x, y, x2, y2) => line(mut c, x*k, y*k, x2*k, y2*k, width*k, rgb)
+            .Arc(x, y, r, start, end) => c.arc(ui.canvas.Pt.new(x*k, y*k), r*k, start, end, stroke(rgb, width*k))
+            .Quad(x, y, cx, cy, x2, y2) => c.quad_bezier(ui.canvas.Pt.new(x*k, y*k), ui.canvas.Pt.new(cx*k, cy*k), ui.canvas.Pt.new(x2*k, y2*k), stroke(rgb, width*k))
         }
     }
 }
 
-priv fn headphones(mut c: ui.canvas.Ctx, _time: ui.Time) { paint_product(mut c, .Headset) }
+priv fn headphones(mut c: ui.canvas.Ctx, _time: ui.Time) { paint_product(mut c, "B192", visuals.Display {}, 1.0) }
 
-priv fn device_art(mut v: ui.View<Msg>, s: headset.Status) {
-    v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, _time =>
-        if s.profile() is .Some(p) { paint_product(mut c, p.shape) }
-        else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
+priv fn device_art(mut v: ui.View<Msg>, d: Desktop) {
+    let s = d.status
+    v.stack("illustration", ui.Box { w: .Fixed(166.0), h: .Fixed(140.0) }) { mut v =>
+        if s.profile() is .Some(_) {
+            let hit = v.style(touch_style())
+            v.button_box("inspect", "View device and colors", .Fill, .Fill, hit, .Inspect(.Open))
+        }
+        v.canvas("device-art", ui.Size { w: 166.0, h: 140.0 }) { mut c, _time =>
+            if s.model is .Some(id) && s.profile() is .Some(_) {
+                let look = if d.illustrated == id { d.look } else { visuals.Display {} }
+                paint_product(mut c, id, look, 1.0)
+            } else { mode_symbol(mut c, .Anc(.Transparency), 83.0, true) }
+        }
+        v.decorative()
+        if s.profile() is .Some(_) && v.hover_within(v.scope_id().child("inspect")) {
+            v.col("hint", ui.Box { h: .Fill, justify: .End, align: .Center }) { mut v =>
+                let hint = v.style(ui.Style { bg: .Some(ink(0x242426)), radius: 10.0, pad: ui.Insets.xy(8.0, 4.0), ..text_style(12.0, TEXT, ui.FACE_MEDIUM) })
+                v.label_styled("View device", hint)
+            }
+            v.decorative()
+        }
     }
 }

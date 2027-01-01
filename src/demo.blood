@@ -93,7 +93,10 @@ priv fn capture() -> u8 needs { std.sys.Env, std.sys.Stdio, ui.WindowHost } fail
     let start: u64 = 0
     while !d.quit && runner.next(mut d, demo_shell,
         { _id, state, mut v => window(state, mut v, false) },
-        { mut state, move msg, mut _cmds => if msg is .Quit { state.quit = true } }) {
+        { mut state, move msg, mut _cmds =>
+            if msg is .Quit { state.quit = true }
+            if msg is .Inspect(action) { inspect(mut state, action) }
+        }) {
         if runner.open_error_count() > 0 { return 2 }
         let handle = runner.window_handle(1)
         if handle == 0 { continue }

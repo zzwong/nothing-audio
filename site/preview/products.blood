@@ -1,12 +1,6 @@
 namespace preview
 
-priv fn image_path(shape: headset.Shape) -> str {
-    let name = match shape {
-        .Headset => "headset", .Stem => "stem", .Stick => "stick", .Open => "open",
-        .Clip => "clip", .Buds => "buds", .Neckband => "neckband"
-    }
-    "images/$name.svg"
-}
+priv fn image_path(id: str) -> str { "images/${visuals.design(id)}.svg" }
 
 priv fn product_path(path: visuals.Path) -> str {
     match path {
@@ -21,14 +15,14 @@ priv fn product_path(path: visuals.Path) -> str {
     }
 }
 
-// Generate once per shape, not once per table row or Wasm render.
+// Only default thumbnails need files. Alternate finishes and views are drawn in Wasm.
 pub fn product_images(emit: (str, str) -> ()) {
-    for shape in [headset.Shape.Headset, .Stem, .Stick, .Open, .Clip, .Buds, .Neckband] {
+    for id in visuals.MODELS {
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 166 140\" fill=\"none\" stroke-linecap=\"round\">\n"
-        visuals.product(shape) { path, width, rgb =>
+        visuals.product(id, visuals.Display {}) { path, width, rgb =>
             svg.push("<path stroke=\"${css_color(rgb)}\" stroke-width=\"$width\" d=\"${product_path(path)}\"/>\n")
         }
         svg.push("</svg>\n")
-        emit(image_path(shape), svg)
+        emit(image_path(id), svg)
     }
 }

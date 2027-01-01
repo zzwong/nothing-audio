@@ -2,7 +2,7 @@ namespace nothing
 
 @derive(Copy)
 priv enum Msg {
-    TitleFrame, Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
+    Inspect(Inspect), TitleFrame, Browse(Picker), Choose(Picker, u32), Dismiss, Raise(u32),
     Click(headset.Action), Poll, Check, Window(i32), TrackChanged, PlaybackTick, Playback(u32, u32), Quit,
     Preview(Rail, i32), Set(Rail, i32), Cancel, Mute(u32, bool),
     OpenEQ, Back, Flat, Undo, Select(u64), Node(u64, headset.Band, bool), Settings
@@ -11,6 +11,9 @@ priv enum Msg {
 priv struct WorkerReply { target: u32, status: headset.Status }
 
 priv struct Desktop {
+    inspecting: bool = false
+    illustrated: str = ""
+    look: visuals.Display = visuals.Display {}
     target: u32 = 0
     status: headset.Status = headset.Status {}
     track: Track = Track {}
@@ -30,6 +33,7 @@ priv struct Desktop {
 
 priv fn update(mut d: Desktop, msg: Msg) needs { host.Worker, host.Frame, host.Media } {
     match msg {
+        .Inspect(action) => inspect(mut d, action)
         .TitleFrame => {}
         .Quit => d.quit = true
         .Settings => if d.has_settings { host.Worker.settings() }

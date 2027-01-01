@@ -48,6 +48,8 @@ The tables describe what the app can offer **if the device returns a recognized 
 
 ## Evidence and limits
 
+The illustrations are stylized views, not scale drawings or a way to identify hardware. Finish choices follow Nothing’s product pages, including [Headphone (1)](https://nothing.tech/products/headphone-1), [Headphone (1) Pro](https://nothing.tech/products/headphone-1-pro), [Ear (2)](https://us.nothing.tech/products/ear-2) and [CMF Buds Pro 2](https://nothing.tech/products/cmf-buds-pro-2), and the [Buds Neo launch](https://nothing.community/d/61543-cmf-buds-neo-india-launch). Availability varies by region. Changing a color affects only the illustration. Physical shortcuts can vary with customization and firmware.
+
 The [profile table](../libs/headset/models.blood) is based on [FormalStudio’s protocol descriptions](https://github.com/FormalStudio/nothingctl/blob/b89088ec61ae1a77a2e75e365b4ff1c63057c611/docs/protocol.md), [PairFree’s device reports and table](https://github.com/Omega-Destroyer/PairFree/blob/67877f47ebce79ce2893799384f36ee48eb0e36e/docs/devices/nothing.md#all-models), [Nothing Toolbox’s B170 observations](https://github.com/marc-alexis-com/nothing-toolbox/blob/HEAD/docs/PROTOCOL.md) and our B192 reads. For example, B183 is mapped to Ear (a) as an alternate hardware ID in FormalStudio’s documentation, while PairFree gives it a project number. Reports from actual owners are especially valuable for alternate IDs.
 
 Some CMF firmware has been reported to return inconsistent checksums. We do not accept corrupted frames. Devices requiring activation, a different service, or unsupported reply layouts may not respond. The app does not send activation, pairing, firmware or codec-change commands.

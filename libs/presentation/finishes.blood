@@ -1,0 +1,107 @@
+namespace visuals
+
+// One illustration per marketed model. Alternate IDs still use their own
+// headset profiles for permissions, firmware checks and transactions.
+pub const MODELS: [str; 21] = [
+    "B170", "B192", "B186", "B181", "B155", "B157", "B162", "B171", "B173", "B190", "B174",
+    "B175", "B164", "B168", "B163", "B172", "B179", "B184", "B185", "B193", "B189"
+]
+
+pub fn design(id: str) -> str {
+    match id {
+        "B198" => "B186", "B183" => "B162", "B201" => "B173",
+        "B187" | "B195" => "B172", "B197" => "B179", _ => id.clone()
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Finish { White, Black, Yellow, Pink, Blue, DarkBlue, Orange, LightGrey, DarkGrey, Green, Coral, Unknown }
+
+pub fn finishes(model: str) -> Vec<Finish> {
+    match design(model) {
+        "B170" | "B181" | "B173" => [.White, .Black]
+        "B192" | "B155" | "B171" => [.Black, .White]
+        "B186" => [.Yellow, .White, .Black, .Pink]
+        "B157" => [.White]
+        "B162" => [.Yellow, .White, .Black]
+        "B190" => [.Pink, .White, .Black, .Yellow]
+        "B174" => [.White, .Blue]
+        "B175" => [.Green, .DarkGrey, .LightGrey]
+        "B164" | "B163" | "B185" => [.DarkGrey, .Orange, .LightGrey]
+        "B168" => [.Orange, .DarkGrey, .LightGrey]
+        "B172" => [.Orange, .Blue, .DarkGrey, .LightGrey]
+        "B179" => [.Green, .DarkGrey, .Orange]
+        "B184" => [.Blue, .LightGrey]
+        "B189" => [.Coral, .LightGrey, .DarkGrey]
+        "B193" => [.DarkBlue, .White, .Black]
+        _ => [.Unknown]
+    }
+}
+
+pub fn finish_name(f: Finish) -> str {
+    match f {
+        .White => "White", .Black => "Black", .Yellow => "Yellow", .Pink => "Pink", .Blue => "Blue", .DarkBlue => "Dark blue",
+        .Orange => "Orange", .LightGrey => "Light grey", .DarkGrey => "Dark grey", .Green => "Light green",
+        .Coral => "Coral", .Unknown => "Illustrative only"
+    }
+}
+
+@derive(Copy)
+priv struct Paint { body: u32, light: u32, shade: u32, trim: u32 }
+
+priv fn paint(f: Finish) -> Paint {
+    match f {
+        .White => Paint { body: 0xf8f8f6, light: 0xffffff, shade: 0xb4b7bd, trim: 0x777a82 }
+        .Black => Paint { body: 0x242529, light: 0x56595f, shade: 0x101115, trim: 0x81838a }
+        .Yellow => Paint { body: 0xffd825, light: 0xffea7c, shade: 0xda9d0f, trim: 0x635122 }
+        .Pink => Paint { body: 0xf3bfc8, light: 0xffdbe0, shade: 0xc88792, trim: 0x865a66 }
+        .Blue => Paint { body: 0x425788, light: 0x7d91b7, shade: 0x25345c, trim: 0x172140 }
+        .DarkBlue => Paint { body: 0x323e5a, light: 0x596685, shade: 0x222c41, trim: 0x131e34 }
+        .Orange => Paint { body: 0xff5426, light: 0xff9564, shade: 0xc63312, trim: 0x7b301e }
+        .LightGrey => Paint { body: 0xd6d6d2, light: 0xf6f5f0, shade: 0xa4a5a6, trim: 0x656669 }
+        .DarkGrey => Paint { body: 0x38393e, light: 0x696b70, shade: 0x202125, trim: 0x101114 }
+        .Green => Paint { body: 0xaed2c9, light: 0xd6e9df, shade: 0x79a69f, trim: 0x466c69 }
+        .Coral => Paint { body: 0xff8570, light: 0xffb3a0, shade: 0xd95f4a, trim: 0x883c32 }
+        .Unknown => Paint { body: 0x77797d, light: 0x9d9fa4, shade: 0x4a4d50, trim: 0x34363a }
+    }
+}
+
+pub fn swatch(f: Finish) -> u32 { paint(f).body }
+
+@derive(Copy)
+pub struct Display { color: u64 = 0, angle: i32 = 0, closed: bool = false, control: u64 = 0 }
+
+pub fn finish(model: str, view: Display) -> Finish {
+    let colors = finishes(model)
+    colors[view.color % colors.len()]
+}
+
+pub fn has_case(shape: headset.Shape) -> bool { !(shape is .Headset | .Neckband) }
+
+pub fn turn(start: i32, dx: f32) -> i32 {
+    let angle = start + std.f32.round(dx/48.0).to_i32()
+    if angle < -1 { -1 } else if angle > 1 { 1 } else { angle }
+}
+
+pub struct Control { pub name: str, pub detail: str }
+
+// These are descriptions of physical controls, never Bluetooth commands.
+pub fn controls(model: str) -> Vec<Control> {
+    let roller = Control { name: "Roller", detail: "Roll to adjust volume. Press to play or pause." }
+    let paddle = Control { name: "Paddle", detail: "Flick to change tracks. Hold to seek." }
+    let pinch = Control { name: "Stem", detail: "Pinch to play or pause. Double pinch to skip." }
+    let touch = Control { name: "Touch", detail: "Tap the earbud to use its assigned gestures." }
+    let dial = Control { name: "Case dial", detail: "Turn the dial on the case to change volume." }
+    match design(model) {
+        "B170" | "B192" | "B186" => [roller, paddle, Control { name: "Button", detail: "Press to use the shortcut assigned in Nothing X." }]
+        "B175" => [roller, Control { name: "Slider", detail: "Slide to adjust bass or treble, as set in Nothing X." }, Control { name: "Button", detail: "Press to use your assigned shortcut." }]
+        "B164" => [Control { name: "Dial", detail: "Turn the neckband dial to change volume." }]
+        "B181" => [Control { name: "Stem", detail: "Double tap to play or pause. Swipe to change volume." }]
+        "B173" => [pinch, Control { name: "Talk", detail: "Hold the case button to use the case microphone." }]
+        "B172" => [touch, dial]
+        "B189" => [dial]
+        "B168" | "B163" | "B179" | "B184" | "B185" => [touch]
+        "B193" => [Control { name: "Case dial", detail: "The two-tone dial has a lanyard hole for a strap." }]
+        _ => [pinch]
+    }
+}

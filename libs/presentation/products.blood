@@ -1,7 +1,7 @@
 namespace visuals
 
-// Product drawings use the same 166 × 140 coordinate space in both renderers.
-// All arcs sweep clockwise in radians and all strokes have round caps.
+// 166 × 140 units, round caps, clockwise arcs. Use the same paths for the
+// small equipment panel, generated thumbnails and both interactive viewers.
 @derive(Copy)
 pub enum Path {
     Line(f32, f32, f32, f32)
@@ -9,98 +9,96 @@ pub enum Path {
     Quad(f32, f32, f32, f32, f32, f32)
 }
 
-pub fn product(shape: headset.Shape, draw: (Path, f32, u32) -> ()) {
-    match shape {
-        .Headset => headphones(draw)
-        .Neckband => neckband(draw)
-        .Open | .Clip => open_buds(draw, shape == .Clip)
-        _ => paired_buds(draw, shape)
+pub fn product(model: str, view: Display, draw: (Path, f32, u32) -> ()) {
+    let profile = headset.product(model) ?? return
+    let id = design(model)
+    let p = paint(finish(id, view))
+    let turn = view.angle.to_f32()
+    match profile.shape {
+        .Headset => headphones(draw, id, p, turn)
+        .Neckband => neckband(draw, p, turn)
+        .Stick => stick(draw, p, turn, view.closed)
+        .Open | .Clip => open_buds(draw, profile.shape == .Clip, p, turn, view.closed)
+        .Buds | .Stem => earbuds(draw, id, profile.shape == .Buds, p, turn, view.closed)
     }
 }
 
-priv fn headphones(draw: (Path, f32, u32) -> ()) {
-    for i in 0..15 {
-        for j in 0..12 {
-            let x = 13.0 + i.to_f32() * 10.0
-            let y = 14.0 + j.to_f32() * 10.0
-            draw(.Line(x, y, x+0.1, y), 1.25, 0xb9b8b3)
-        }
-    }
-    draw(.Arc(83.0, 77.0, 59.0, 3.07, 6.35), 13.0, 0x111214)
-    draw(.Arc(83.0, 77.0, 62.0, 3.18, 6.24), 4.0, 0x444549)
-    draw(.Arc(83.0, 77.0, 63.0, 3.62, 5.8), 1.0, 0x696a6c)
-    draw(.Arc(83.0, 77.0, 53.5, 3.66, 5.76), 8.0, 0x262729)
-    for side in [-1.0f32, 1.0f32] {
-        let x = 83.0 + 59.0 * side
-        let a = x - side * 4.0
-        let b = x - side * 14.0
-        draw(.Line(x, 62.0, x, 94.0), 9.0, 0x1a1b1d)
-        draw(.Line(x, 65.0, x, 85.0), 5.0, 0x959699)
-        draw(.Line(x + side, 65.0, x + side, 85.0), 1.0, 0xeae9e3)
-        draw(.Line(a, 88.0, b, 120.0), 22.0, 0x17181a)
-        draw(.Line(a, 88.0, b, 120.0), 18.0, 0x555659)
-        draw(.Line(a + side * 4.0, 88.0, b + side * 4.0, 120.0), 3.0, 0x838489)
-        draw(.Line(a + side * 7.0, 89.0, b + side * 7.0, 119.0), 1.0, 0xbabbbd)
-        draw(.Line(a - side * 13.0, 84.0, b - side * 13.0, 117.0), 25.0, 0x101114)
-        draw(.Line(a - side * 14.0, 84.0, b - side * 14.0, 117.0), 20.0, 0x27282b)
-        draw(.Line(a - side * 18.0, 84.0, b - side * 18.0, 117.0), 7.0, 0x343538)
-        draw(.Line(a - side * 6.0, 83.0, b - side * 6.0, 116.0), 1.0, 0x505155)
-    }
-    draw(.Line(145.0, 91.0, 144.0, 95.0), 4.0, 0xe74131)
-}
-
-priv fn paired_buds(draw: (Path, f32, u32) -> (), shape: headset.Shape) {
-    let cmf = shape == .Buds
-    let color: u32 = if cmf { 0xf96927 } else { 0x222327 }
-    for side in [-1.0f32, 1.0f32] {
-        let x = 83.0 + side*39.0
-        let y = 41.0f32
-        let dx = side*9.0
-        if shape != .Stick {
-            draw(.Line(x-side*11.0, y, x-side*19.0, y+4.0), 18.0, 0x4c4c50)
-        }
-        draw(.Line(x, y, x+dx, y+4.0), 34.0, color)
-        draw(.Line(x+dx, y+6.0, x, 82.0), 16.0, if cmf { 0xe96223 } else { 0x17181b })
-        draw(.Line(x+dx+side*4.0, y+7.0, x+side*4.0, 80.0), 2.0, if cmf { 0xffad68 } else { 0x787a7f })
-        draw(.Line(x+dx, y, x+dx, y+0.1), 18.0, if cmf { 0xff833f } else { 0x3b3c42 })
-        draw(.Line(x+dx, y, x+dx, y+0.1), 6.0, 0x18191b)
-        draw(.Line(x, 78.0, x, 78.1), 4.0, if side > 0.0 { 0xf74c36 } else { 0xf7f5ed })
-    }
-    if shape == .Stick {
-        draw(.Line(29.0, 112.0, 137.0, 112.0), 22.0, 0x78797a)
-        draw(.Line(30.0, 112.0, 136.0, 112.0), 18.0, 0xd8d8d4)
-        draw(.Line(131.0, 106.0, 131.0, 118.0), 4.0, 0xe24c34)
-    } else {
-        draw(.Line(55.0, 113.0, 111.0, 113.0), 32.0, 0x191a1e)
-        draw(.Line(54.0, 108.0, 112.0, 108.0), 19.0, 0x414247)
-        draw(.Line(40.0, 111.0, 126.0, 111.0), 2.0, 0x121316)
-        if cmf { draw(.Line(110.0, 107.0, 110.1, 107.0), 13.0, color) }
-        draw(.Line(82.0, 119.0, 84.0, 119.0), 2.5, 0xf2f1e9)
+// Rounded cases and earcups built out of a stroked center and flat sides.
+priv fn box(draw: (Path, f32, u32) -> (), x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) {
+    let left = x-w/2.0+r
+    let right = x+w/2.0-r
+    let top = y-h/2.0+r
+    let bottom = y+h/2.0-r
+    // Straight side strokes cover the scallops between horizontal caps.
+    draw(.Line(left, top, left, bottom+0.01), r*2.0, color)
+    draw(.Line(right, top, right, bottom+0.01), r*2.0, color)
+    let n = ((h-2.0*r)/r).to_u64()+1
+    for i in 0..n+1 {
+        let yy = top+(bottom-top)*i.to_f32()/n.to_f32()
+        draw(.Line(left, yy, right+0.01, yy), r*2.0, color)
     }
 }
 
-priv fn open_buds(draw: (Path, f32, u32) -> (), clip: bool) {
-    for side in [-1.0f32, 1.0f32] {
-        let x = 83.0 + side*40.0
-        let r = if clip { 18.0f32 } else { 26.0f32 }
-        let start = if side > 0.0 { 3.95f32 } else { 0.81f32 }
-        draw(.Arc(x, 69.0, r, start, start+4.72), 9.0, 0x33353b)
-        draw(.Arc(x, 69.0, r+2.0, start, start+4.72), 1.5, 0x797b82)
-        for sign in [-1.0f32, 1.0f32] {
-            let y = 69.0 + sign*r*0.7
-            draw(.Line(x-side*r*0.7, y, x-side*r*0.45, y), 20.0, if clip { 0xf06c28 } else { 0x1d1e23 })
-            draw(.Line(x-side*r*0.7, y-3.0, x-side*r*0.45, y-3.0), 3.0, if clip { 0xffab72 } else { 0x5e6067 })
+priv fn headphones(draw: (Path, f32, u32) -> (), id: str, p: Paint, turn: f32) {
+    let cmf = id == "B175"
+    let pro = id == "B192"
+    let a = id == "B186"
+    let cx = 83.0-turn*7.0
+    let r = 54.0-turn.abs()*12.0
+    let pad: u32 = if cmf { p.shade } else if a { 0x414146 } else { 0x1a1b1e }
+    draw(.Arc(cx, 72.0, r, 3.04, 6.38), 16.0, p.trim)
+    draw(.Arc(cx, 72.0, r, 3.04, 6.38), 14.0, p.body)
+    draw(.Arc(cx, 72.0, r+4.0, 3.22, 6.16), 2.0, p.light)
+    draw(.Arc(cx, 72.0, r-6.0, 3.71, 5.71), 7.0, pad)
+    for order in [-1.0f32, 1.0f32] {
+        let side = if turn < 0.0 { -order } else { order }
+        let near = side*turn
+        let rail = cx+side*r
+        let x = rail-side*4.0+turn*7.0
+        let y = 99.0+near*2.0
+        let w = if near > 0.0 { 52.0f32 } else if near < 0.0 { 18.0 } else { 29.0 }
+        draw(.Line(rail, 57.0, rail, 89.0), 11.0, p.shade)
+        draw(.Line(rail, 61.0, rail, 85.0), 7.0, if cmf { 0x95989c } else { p.body })
+        draw(.Line(rail-side*2.0, 60.0, rail-side*2.0, 84.0), 1.3, p.light)
+        draw(.Line(x-side*13.0, y-14.0, x-side*21.0, y+14.0), 27.0, pad)
+        draw(.Line(x-side*17.0, y-13.0, x-side*24.0, y+12.0), 12.0, if cmf { p.body } else { 0x353638 })
+        if cmf {
+            draw(.Line(x, y-5.0, x+0.1, y+6.0), w+5.0, p.shade)
+            draw(.Line(x, y-5.0, x+0.1, y+4.0), w+1.0, p.body)
+            draw(.Arc(x, y, w*0.43, 3.8, 5.4), 1.5, p.light)
+            draw(.Line(x+side*7.0, y+6.0, x+side*7.0, y+14.0), 3.5, p.trim)
+        } else {
+            box(draw, x, y, w+5.0, 61.0, 10.0, p.trim)
+            box(draw, x, y-1.0, w+2.0, 58.0, 9.0, p.body)
+            let face = x+side*2.0
+            box(draw, face, y, w-4.0, 51.0, 7.0, if a { p.light } else { p.shade })
+            if !a {
+                box(draw, face, y, w-6.0, 48.0, 6.0, if pro { 0x16171a } else { p.body })
+                let rr = if near > 0.0 { 14.0f32 } else if near < 0.0 { 4.0 } else { 8.0 }
+                draw(.Arc(face, y, rr, 0.0, 6.27), 1.4, if pro { 0x36383d } else { p.shade })
+                draw(.Line(face, y-3.0, face, y+3.0), rr*0.85, if pro { 0x090a0e } else { p.shade })
+                for j in [-1.0f32,1.0f32] { draw(.Line(face, y+18.0*j, face+0.1, y+18.0*j), 3.0, p.trim) }
+            }
+            draw(.Line(x-w*0.32, y-16.0, x-w*0.32, y+5.0), 1.3, p.light)
+            draw(.Line(x+side*w*0.39, y+4.0, x+side*w*0.39, y+8.0), 3.0, if side > 0.0 { 0xe73523 } else { p.trim })
         }
     }
 }
 
-priv fn neckband(draw: (Path, f32, u32) -> ()) {
-    draw(.Arc(83.0, 61.0, 46.0, 3.14, 6.29), 10.0, 0x232427)
+priv fn neckband(draw: (Path, f32, u32) -> (), p: Paint, turn: f32) {
+    let cx = 83.0+turn*10.0
+    draw(.Arc(cx, 61.0, 46.0, 3.14, 6.29), 6.0, p.shade)
     for sign in [-1.0f32, 1.0f32] {
-        let x = 83.0 + sign*46.0
-        draw(.Line(x, 61.0, x-sign*6.0, 111.0), 13.0, 0x26272a)
-        draw(.Line(x-sign*6.0, 111.0, x-sign*6.0, 114.0), 11.0, 0xef6427)
-        draw(.Quad(x-sign*6.0, 114.0, x-sign*45.0, 138.0, x-sign*30.0, 73.0), 2.5, 0x424347)
-        draw(.Line(x-sign*25.0, 69.0, x-sign*34.0, 69.0), 14.0, 0x18191b)
+        let x = cx+sign*46.0
+        let end = x-sign*10.0-turn*17.0
+        draw(.Line(x, 61.0, end, 111.0), 14.0, p.shade)
+        draw(.Line(x, 61.0, end, 109.0), 11.0, p.body)
+        draw(.Quad(end, 114.0, end-sign*42.0, 148.0, x-sign*30.0, 65.0), 2.2, p.trim)
+        draw(.Line(x-sign*25.0, 63.0, x-sign*34.0, 63.0), 13.0, p.body)
+        draw(.Line(x-sign*35.0, 63.0, x-sign*38.0, 63.0), 9.0, p.shade)
+        if sign > 0.0 {
+            draw(.Line(x, 65.0, x+0.1, 65.0), 16.0, p.trim)
+            draw(.Line(x, 65.0, x+0.1, 65.0), 13.0, 0xa8a8a8)
+        }
     }
 }

@@ -3,7 +3,7 @@ namespace preview
 @derive(web.Wire, Default)
 pub struct Tables { nothing: str = "", cmf: str = "" }
 priv struct Row { cells: Vec<str>, search: str }
-pub struct Catalog { nothing: Vec<Row>, cmf: Vec<Row>, query: str = "" }
+pub struct Catalog { nothing: Vec<Row>, cmf: Vec<Row>, query: str = "", demo: State }
 
 priv fn rows(brand: str, table: str) -> Vec<Row> {
     let result: Vec<Row> = []
@@ -19,14 +19,32 @@ priv fn rows(brand: str, table: str) -> Vec<Row> {
 }
 
 priv fn catalog_init(move data: Tables) -> Catalog {
-    Catalog { nothing: rows("Nothing", data.nothing), cmf: rows("CMF", data.cmf) }
+    Catalog { nothing: rows("Nothing", data.nothing), cmf: rows("CMF", data.cmf), demo: init(Props {}) }
 }
 
-priv fn filter(mut s: Catalog, move query: str, mut _cmds: web.Cmds<str>) {
-    s.query = move query
+priv fn filter(mut s: Catalog, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    match move msg {
+        .Search(query) => s.query = move query
+        other => on(mut s.demo, move other, mut cmds)
+    }
 }
 
-priv fn table(mut v: web.View<str>, brand: str, data: Vec<Row>, terms: Vec<str>) -> u64 {
+priv fn catalog_listen(s: Catalog, mut subs: web.Subs<Msg>) {
+    if s.demo.viewing && s.demo.trying { listen(s.demo, mut subs) }
+}
+
+// Hardware revisions share an image, but not necessarily all controls. In
+// particular a B195 search must not open the read-only B172 profile.
+priv fn matched_model(ids: str, terms: Vec<str>) -> str {
+    let codes = ids.split(",")
+    for code in codes {
+        let key = std.text.ascii_lower_str(code.trim())
+        for term in terms { if key == term { return code.trim().clone() } }
+    }
+    codes[0].trim().clone()
+}
+
+priv fn table(mut v: web.View<Msg>, brand: str, data: Vec<Row>, terms: Vec<str>) -> u64 {
     let matches: Vec<u64> = []
     for i in 1..data.len() {
         let hit = for term in terms { if !data[i].search.contains(term) { break false } } else { true }
@@ -44,16 +62,19 @@ priv fn table(mut v: web.View<str>, brand: str, data: Vec<Row>, terms: Vec<str>)
                         let cells = data[i].cells
                         v.tr(key: cells[1]) { v =>
                             v.td { v =>
-                                v.div(class: "model") { v =>
-                                    let id = cells[1].split(",")[0].trim()
-                                    if headset.product(id) is .Some(p) {
+                                let model = matched_model(cells[1], terms)
+                                if headset.product(model) is .Some(_) {
+                                    let label = "View ${cells[0]}"
+                                    v.el("button", class: "model", key: model, label: label) { v =>
+                                        v.attr("aria-haspopup", "dialog")
+                                        v.on_click(.Inspect(model.clone()))
                                         v.el("img") { v =>
-                                            v.attr("src", image_path(p.shape)); v.attr("alt", "")
+                                            v.attr("src", image_path(model)); v.attr("alt", "")
                                             v.attr("width", "56"); v.attr("height", "48")
                                         }
+                                        v.text(cells[0])
                                     }
-                                    v.text(cells[0])
-                                }
+                                } else { v.text(cells[0]) }
                             }
                             for j in 1..cells.len() { v.td { v => v.text(cells[j]) } }
                         }
@@ -65,19 +86,20 @@ priv fn table(mut v: web.View<str>, brand: str, data: Vec<Row>, terms: Vec<str>)
     matches.len()
 }
 
-priv fn catalog_draw(s: Catalog, mut v: web.View<str>) {
+priv fn catalog_draw(s: Catalog, mut v: web.View<Msg>) {
     v.el("input", id: "find", key: "search", label: "Find a model or product ID") { v =>
         v.attr("type", "search")
         v.attr("placeholder", "Find a model or product ID, e.g. Ear (2) or B192")
         v.value(s.query)
-        v.on(web.INPUT) { e => .Some(e.value.clone()) }
+        v.on(web.INPUT) { e => .Some(.Search(e.value.clone())) }
     }
     let terms = std.text.ascii_lower_str(s.query.trim()).split(" ")
     let n = table(mut v, "Nothing", s.nothing, terms)
     let m = table(mut v, "CMF", s.cmf, terms)
+    viewer(s.demo, mut v, true)
     if n+m == 0 { v.p(role: "status") { v => v.text("No matching model. Try a shorter name or the product ID.") } }
 }
 
-pub fn catalog(nothing: str, cmf: str) -> web.App<Catalog, str, Tables> {
-    web.App.from("catalog", catalog_init, catalog_draw, filter).with(Tables { nothing: nothing.clone(), cmf: cmf.clone() })
+pub fn catalog(nothing: str, cmf: str) -> web.App<Catalog, Msg, Tables> {
+    web.App.from("catalog", catalog_init, catalog_draw, filter).listen(catalog_listen).with(Tables { nothing: nothing.clone(), cmf: cmf.clone() })
 }

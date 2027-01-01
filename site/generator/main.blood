@@ -76,13 +76,13 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
     s.clean = true
     s.origin = "https://zzwong.github.io"
     let css = s.add_asset("site.css", "site.css")?
-    let demo = s.add_css_bundle("demo.css", ["cover.css", "demo.css"])?
+    let demo = s.add_css_bundle("demo.css", ["cover.css", "demo.css", "viewer.css"])?
     let driver = s.add_asset("driver.svg", "driver.svg")?
     let shell = s.add_asset("shell.svg", "shell.svg")?
     let wasm = s.add_asset("preview.wasm", "preview.wasm")?
     let head = web.Head {
         title: "Nothing Audio for Linux", description: "A native Linux app and CLI for Nothing and CMF headphones, earbuds and neckbands.",
-        icons: web.Icons { svg: "mark.svg" }, styles: [css.clone(), move demo], color_scheme: "dark", canonical: s.canonical("/")
+        icons: web.Icons { svg: "mark.svg" }, styles: [css.clone(), demo.clone()], color_scheme: "dark", canonical: s.canonical("/")
     }
     s.add_page("/", head) { v =>
         header(mut v, "")
@@ -90,7 +90,11 @@ priv fn build() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std
         footer(mut v)
     }
     preview.product_images { path, svg => s.add_raw(path, svg) }
-    for slug in GUIDES { guide(mut s, slug, css, wasm)? }
+    for slug in GUIDES {
+        let styles: Vec<str> = [css.clone()]
+        if slug == "device-research" { styles.push(demo.clone()) }
+        guide(mut s, slug, move styles, wasm)?
+    }
     let license = std.sys.Fs.read_text("../LICENSE")?
     let notices = std.sys.Fs.read_text("../THIRD_PARTY.md")?
     s.add_raw("licenses.txt", "$license\n$notices")

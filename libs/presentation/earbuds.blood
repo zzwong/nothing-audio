@@ -1,0 +1,116 @@
+namespace visuals
+
+priv fn bud(draw: (Path, f32, u32) -> (), p: Paint, x: f32, y: f32, side: f32, dx: f32, length: f32, cmf: bool, tip: bool) {
+    if tip {
+        draw(.Line(x-side*8.0, y+3.0, x-side*14.0, y+6.0), 12.0, p.shade)
+        draw(.Line(x-side*11.0, y+1.0, x-side*15.0, y+4.0), 9.0, p.body)
+    }
+    draw(.Line(x, y, x+side*5.0, y+1.0), 24.0, p.shade)
+    draw(.Line(x, y-1.0, x+side*5.0, y), 21.0, p.body)
+    draw(.Line(x-side*3.0, y-7.0, x+side*2.0, y-7.0), 3.0, p.light)
+    let a = x+side*6.0
+    draw(.Line(a, y+2.0, a+dx, y+length), 13.0, if cmf { p.shade } else { 0x71747b })
+    draw(.Line(a, y+2.0, a+dx, y+length), 10.5, if cmf { p.body } else { 0x24262b })
+    draw(.Line(a-3.0, y+3.0, a+dx-3.0, y+length), 1.4, if cmf { p.light } else { 0xa4a7ae })
+    draw(.Line(a, y+1.0, a+0.1, y+1.0), 7.0, if cmf { p.shade } else { 0x111214 })
+    if !cmf { draw(.Line(a, y+1.0, a+0.1, y+1.0), 3.7, if side > 0.0 { 0xf3412d } else { 0xfaf9f7 }) }
+}
+
+priv fn earbuds(draw: (Path, f32, u32) -> (), id: str, cmf: bool, p: Paint, turn: f32, closed: bool) {
+    let round = id == "B163"
+    let wide = id == "B162" || id == "B190"
+    let metal = id == "B173"
+    let diagonal = !wide && !round && id != "B168"
+    let w = (if wide { 129.0f32 } else if round { 100.0 } else if id == "B181" { 116.0 } else { 105.0 })-turn.abs()*17.0
+    let h = if wide { 82.0f32 } else { 100.0 }
+    let r = if round { w*0.48 } else if id == "B190" { 23.0f32 } else { 17.0 }
+    let y = if closed { 70.0f32 } else { 81.0 }
+    let x = 83.0+turn*5.0
+    let base: u32 = if cmf { p.shade } else { 0x96999e }
+    let dial: u32 = if id == "B193" {
+        if p.body == swatch(.White) { 0xff6420 } else if p.body == swatch(.DarkBlue) { 0x02d1d1 } else { 0x16181a }
+    } else if id == "B168" { 0xbfc1c3 } else { p.light }
+    if !closed {
+        let lid = y-h/2.0-12.0
+        let curve = if round { 9.0f32 } else { 5.0 }
+        box(draw, x-turn*5.0, lid, w, 19.0, curve, base)
+        box(draw, x-turn*5.0, lid-1.0, w-2.0, 15.0, curve-2.0, if cmf { p.body } else { 0xd7dadd })
+        if id == "B193" || id == "B168" || id == "B172" {
+            draw(.Line(x-w*0.36, lid-3.0, x-w*0.17, lid-3.0), 10.0, dial)
+        }
+        draw(.Line(x-w*0.37, lid-6.0, x+w*0.32, lid-6.0), 2.0, if cmf { p.light } else { 0xffffff })
+        draw(.Line(x-15.0, lid+9.0, x+15.0, lid+9.0), 7.0, base)
+    }
+    box(draw, x-turn*7.0, y+2.0, w, h, r, base)
+    box(draw, x, y, w, h, r, if cmf { p.shade } else { 0xb1b6bd })
+    box(draw, x, y-1.0, w-3.0, h-4.0, r-2.0, if cmf { p.body } else { 0xedeff0 })
+    let inner: u32 = if metal { 0x999da5 } else if id == "B155" { p.light } else { p.body }
+    if !cmf {
+        box(draw, x, y, w-11.0, h-12.0, r-4.0, p.shade)
+        box(draw, x, y-1.0, w-14.0, h-15.0, r-5.0, inner)
+    }
+    if !closed {
+        for side in [-1.0f32,1.0f32] {
+            let bx = x+side*(w*0.24)
+            let by = y+(if diagonal { -side*24.0 } else { -13.0 })
+            let dx = if diagonal { -side*21.0 } else { -side*4.0 }
+            let stem = if id == "B181" { 26.0f32 } else if id == "B155" { 20.0 } else if wide { 29.0 } else { 22.0 }
+            let length = if diagonal { side*stem } else { stem }
+            draw(.Line(bx, by+2.0, bx+dx*0.7, by+length*0.85), 31.0, if metal { 0x696d75 } else if cmf { p.trim } else { p.shade })
+            bud(draw, p, bx, by, side, dx+turn*4.0, length, cmf, true)
+        }
+        if metal { draw(.Line(x-8.0, y+38.0, x+8.0, y+38.0), 4.0, 0x36383b) }
+    } else if cmf && !round {
+        let knob = x-w*0.28
+        let radius = if id == "B172" { 17.0f32 } else { 14.0 }
+        draw(.Line(knob, y-27.0, knob+0.1, y-27.0), radius*2.0, p.shade)
+        draw(.Line(knob, y-28.0, knob+0.1, y-28.0), radius*1.8, dial)
+        draw(.Arc(knob, y-28.0, radius*0.78, 3.35, 5.5), 1.4, 0xeff0ef)
+    } else if !cmf {
+        draw(.Arc(x, y, 14.0, 0.0, 6.27), 1.5, p.shade)
+        draw(.Line(x-w*0.35, y-30.0, x+w*0.12, y+25.0), 2.0, p.light)
+    }
+    if !round && cmf { draw(.Arc(x+w*0.3, y+31.0, 6.0, 0.0, 6.27), 1.0, p.shade) }
+    draw(.Line(x-1.0, y+h*0.43, x+1.0, y+h*0.43), 2.5, if cmf { 0xfbfbf8 } else { 0x383a3e })
+}
+
+priv fn stick(draw: (Path, f32, u32) -> (), p: Paint, turn: f32, closed: bool) {
+    let y = if closed { 70.0f32 } else { 109.0 }
+    if !closed {
+        for side in [-1.0f32,1.0f32] { bud(draw, p, 83.0+side*29.0, 31.0, side, turn*8.0, 36.0, false, false) }
+    }
+    draw(.Line(25.0, y, 141.0, y), 33.0, 0x939599)
+    draw(.Line(25.0, y, 141.0, y), 30.0, 0xfafafa)
+    draw(.Line(26.0, y, 128.0, y), 24.0, 0xccced1)
+    draw(.Line(24.0, y-8.0, 125.0, y-8.0), 3.0, 0xffffff)
+    let seam = 138.0+turn*6.0
+    draw(.Line(seam, y-10.0, seam, y+10.0), 6.0, 0xe33a22)
+    draw(.Line(16.0+turn*4.0, y-7.0, 16.0+turn*4.0, y+7.0), 2.0, 0x96989c)
+}
+
+priv fn open_buds(draw: (Path, f32, u32) -> (), clip: bool, p: Paint, turn: f32, closed: bool) {
+    let w = if clip { 106.0f32 } else { 151.0 }
+    let h = if clip { 76.0f32 } else { 55.0 }
+    let y = if closed { 70.0f32 } else { 84.0 }
+    if !closed {
+        let lid = y-h*0.5-13.0
+        draw(.Line(94.0-w*0.5, lid, 72.0+w*0.5, lid), 20.0, p.shade)
+        draw(.Line(94.0-w*0.5, lid, 72.0+w*0.5, lid), 16.0, p.light)
+    }
+    box(draw, 83.0-turn*4.0, y+2.0, w, h, 18.0, p.shade)
+    box(draw, 83.0, y, w-3.0, h-3.0, 17.0, p.body)
+    if !closed {
+        for side in [-1.0f32, 1.0f32] {
+            let x = 83.0 + side*w*0.25+turn*4.0
+            let r = if clip { 13.0f32 } else { 17.0 }
+            let start = if side > 0.0 { 3.95f32 } else { 0.81f32 }
+            draw(.Arc(x, y, r, start, start+4.72), 7.0, p.trim)
+            draw(.Arc(x, y, r, start, start+4.72), 4.5, p.light)
+            for sign in [-1.0f32, 1.0f32] {
+                let yy = y + sign*r*0.7
+                draw(.Line(x-side*r*0.7, yy, x-side*r*0.23, yy), 14.0, if clip { p.shade } else { 0x22252a })
+                draw(.Line(x-side*r*0.7, yy-2.0, x-side*r*0.23, yy-2.0), 3.0, if clip { p.light } else { 0x888b92 })
+            }
+        }
+    } else if clip { draw(.Line(116.0, y-17.0, 116.1, y-17.0), 25.0, p.light) }
+}

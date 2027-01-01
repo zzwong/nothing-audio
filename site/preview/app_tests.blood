@@ -71,13 +71,44 @@ test "silent dock transport and routing operate only on the preview" {
     assert demo.state().volume == 64
 }
 
+test "the viewer follows model changes without granting unsupported controls" {
+    let demo = web.TestApp.new(app(), Props {})?
+    for id in visuals.MODELS {
+        demo.send(.Model(id.clone()))
+        assert demo.state().model == id
+        assert demo.render_html().contains(image_path(id))
+        demo.send(.Inspect(id.clone()))
+        assert demo.render_html().contains("turntable")
+        demo.send(.Closed)
+    }
+    demo.send(.Model("B175"))
+    assert demo.render_html().contains("Concert") && demo.render_html().contains("Theatre")
+    demo.send(.Model("B157"))
+    assert demo.render_html().contains("Cancellation") && !demo.render_html().contains("Transparency")
+    demo.send(.Model("B189"))
+    assert demo.render_html().contains("read only") && !demo.render_html().contains("Cancellation")
+}
+
 test "device search accepts model names and alternate IDs" {
     let data = Tables { cmf: "| Model | ID | ANC | EQ | Spatial | Wear | Dual |\n| Buds Pro 2 | B172, B187, B195 | Full | Listening | Fixed | Yes | Yes |" }
     let demo = web.TestApp.new(catalog("", ""), data)?
-    demo.send("cmf b187")
+    demo.send(.Search("cmf b187"))
     assert demo.render_html().contains("Buds Pro 2")
-    assert demo.render_html().contains("images/buds.svg")
-    demo.send("B192")
+    assert demo.render_html().contains("images/B172.svg")
+    assert matched_model("B172, B187, B195", "cmf b187".split(" ")) == "B187"
+    demo.send(.Inspect("B187"))
+    demo.send(.Color(1))
+    demo.send(.Case)
+    assert demo.render_html().contains("Open case")
+    demo.send(.Try)
+    assert demo.state().demo.model == "B187" && demo.state().demo.look.color == 1
+    assert !headset.available(.Dual(true), demo.state().demo.device)
+    demo.send(.Closed)
+    assert demo.state().query == "cmf b187"
+    demo.send(.Inspect(matched_model("B172, B187, B195", "b195".split(" "))))
+    assert headset.available(.Dual(true), demo.state().demo.device)
+    demo.send(.Closed)
+    demo.send(.Search("B192"))
     assert demo.render_html().contains("No matching model")
-    assert !demo.render_html().contains("images/buds.svg")
+    assert !demo.render_html().contains("images/B172.svg")
 }

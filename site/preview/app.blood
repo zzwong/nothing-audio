@@ -6,6 +6,9 @@ pub struct Props { model: str = "B192" }
 pub struct State {
     pub device: headset.Status
     pub model: str
+    pub look: visuals.Display = visuals.Display {}
+    viewing: bool = false
+    trying: bool = false
     pub volume: i32 = 64
     pub muted: bool = false
     player: Player = Player {}
@@ -16,26 +19,26 @@ pub struct State {
 }
 
 @derive(Copy)
-priv enum Drag { Dial(i32, f32, i32), Band(i32, u64, headset.Band, f32, f32) }
+priv enum Drag { Product(i32, f32, i32), Dial(i32, f32, i32), Band(i32, u64, headset.Band, f32, f32) }
 @derive(Copy)
 pub enum Parameter { Hz, Gain, Quality, Volume }
 pub enum Msg {
+    Search(str), Inspect(str), Close, Closed, Try, Color(u64), Turn(i32), Case, Part(u64), Rotate(web.PointerEvent),
     Model(str), Setting(headset.Action), Mute, Edit, Cancel, Apply, Flat, Playback(Transport),
     Select(u64), Adjust(Parameter, i32), Nudge(u64, i32, i32),
     Grab(web.PointerEvent), GrabBand(u64, web.PointerEvent), Move(web.PointerEvent), Release(i32)
 }
 
-pub const MODELS: [str; 5] = ["B192", "B155", "B174", "B185", "B164"]
-
 priv fn init(move p: Props) -> State {
     let model = "B192"
-    for id in MODELS { if id == p.model { model = id.clone() } }
+    if headset.product(p.model) is .Some(_) { model = p.model.clone() }
     let device = headset.Status {
         model: .Some(model.clone()), connected: true, wear: .Some(true), dual: .Some(false), latency: .Some(false),
         anc: .Some(.High), eq: .Some(.Standard(.Balanced)), spatial: .Some(.Off), bands: headset.flat_curve()
     }
     if device.profile() is .Some(profile) {
         device.editable = profile.tuning == .Curve
+        if profile.noise == .Stick { device.firmware = .Some("1.0.2.0") }
         if profile.tuning == .Listening { device.eq = .Some(.Listening(.Rock)) }
     }
     State { device: move device, model: move model }
@@ -72,7 +75,32 @@ priv fn adjust(mut s: State, param: Parameter, value: i32) {
 
 priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     match move msg {
-        .Model(id) => s = init(Props { model: move id })
+        .Search(_) => {}
+        .Inspect(id) => {
+            if headset.product(id) is .None { return }
+            if id != s.model { s = init(Props { model: move id }) }
+            if !s.viewing { cmds.show_modal(web.Id.root().child("viewer")) }
+            s.viewing = true
+            s.trying = false
+            s.drag = .None
+        }
+        .Close => cmds.close_dialog(web.Id.root().child("viewer"))
+        .Closed => { s.viewing = false; s.trying = false; s.drag = .None }
+        .Try => { s.trying = true; s.drag = .None }
+        .Color(i) => if i < visuals.finishes(s.model).len() { s.look.color = i }
+        .Turn(i) => s.look.angle = clamp(i, -1, 1)
+        .Case => if s.device.profile() is .Some(p) && visuals.has_case(p.shape) { s.look.closed = !s.look.closed }
+        .Part(i) => if i < visuals.controls(s.model).len() { s.look.control = i }
+        .Rotate(e) => if e.button == 0 {
+            s.drag = .Some(.Product(e.pointer_id, e.x, s.look.angle))
+            cmds.set_pointer_capture(.Select("#turntable"), e.pointer_id)
+        }
+        .Model(id) => {
+            let next = init(Props { model: move id })
+            next.viewing = s.viewing
+            next.trying = s.trying
+            s = move next
+        }
         .Setting(a) => change(mut s, a)
         .Mute => s.muted = !s.muted
         .Playback(event) => playback(mut s.player, event)
@@ -106,6 +134,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             cmds.set_pointer_capture(.Select("#plot"), e.pointer_id)
         }
         .Move(e) => match s.drag {
+            .Some(.Product(id, x, start)) if id == e.pointer_id => s.look.angle = visuals.turn(start, e.x-x)
             .Some(.Dial(id, start, volume)) if e.pointer_id == id => {
                 s.volume = visuals.drag_volume(volume, e.y-start)
             }
@@ -115,7 +144,7 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             }
             _ => cmds.skip_draw()
         }
-        .Release(id) => if s.drag is .Some(.Dial(active, _, _)) | .Some(.Band(active, _, _, _, _)) && active == id { s.drag = .None }
+        .Release(id) => if s.drag is .Some(.Product(active, _, _)) | .Some(.Dial(active, _, _)) | .Some(.Band(active, _, _, _, _)) && active == id { s.drag = .None }
     }
 }
 

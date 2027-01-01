@@ -1,0 +1,74 @@
+namespace nothing
+
+@derive(Copy)
+priv enum Inspect { Open, Close, Color(u64), Turn(i32), Case, Control(u64) }
+
+priv fn inspect(mut d: Desktop, action: Inspect) {
+    if action is .Close { d.inspecting = false; return }
+    let id = d.status.model ?? return
+    let p = headset.product(id) ?? return
+    if action is .Open {
+        d.picker = .None
+        if d.illustrated != id { d.look = visuals.Display {}; d.illustrated = id.clone() }
+        d.inspecting = true
+        return
+    }
+    if !d.inspecting || d.illustrated != id { return }
+    match action {
+        .Color(i) => if i < visuals.finishes(id).len() { d.look.color = i }
+        .Turn(i) => d.look.angle = clamp(i, -1, 1)
+        .Case => if visuals.has_case(p.shape) { d.look.closed = !d.look.closed }
+        .Control(i) => if i < visuals.controls(id).len() { d.look.control = i }
+        _ => {}
+    }
+}
+
+priv fn inspector(mut v: ui.View<Msg>, d: Desktop, height: f32) {
+    let id = d.illustrated
+    let p = headset.product(id) ?? return
+    let size = if height < 520.0 { 1.0f32 } else if height < 640.0 || v.width() < 500.0 { 1.45 } else { 2.25 }
+    let w = size*166.0
+    let h = size*140.0
+    let card = v.style(ui.Style { radius: 18.0, bg: .Some(ink(PAPER)) })
+    let look = d.look
+    let colors = visuals.finishes(id)
+    let parts = visuals.controls(id)
+    v.col("inspect", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Inspect(.Close))
+        label(mut v, device_title(d.status), 19.0, TEXT, ui.FACE_SEMIBOLD)
+        v.stack("product", ui.Box { w: .Fixed(w), h: .Fixed(h), style: card }) { mut v =>
+            let hit = v.style(touch_style())
+            v.button_box("turn", "Rotate illustration", .Fill, .Fill, hit, .Inspect(.Turn(if look.angle >= 1 { -1 } else { look.angle+1 })))
+            v.on_drag { ev => if ev.kind is .End && ev.dx.abs() >= 24.0 { .Some(.Inspect(.Turn(visuals.turn(look.angle, ev.dx)))) } else { .None } }
+            v.canvas("art", ui.Size { w, h }) { mut c, _time => paint_product(mut c, id, look, size) }
+            v.decorative()
+        }
+        v.row("views", ui.Box { justify: .Center, gap: 6.0 }) { mut v =>
+            for i in 0..3 {
+                let style = v.style(button_style(look.angle == i.to_i32()-1, 30.0))
+                v.button_box("angle$i", ["Left", "Front", "Right"][i], .Fixed(57.0), .Fixed(30.0), style, .Inspect(.Turn(i.to_i32()-1)))
+            }
+            if visuals.has_case(p.shape) {
+                action_button(mut v, "case", if look.closed { "Open case" } else { "Close case" }, 92.0, .Inspect(.Case))
+            }
+        }
+        v.row("finishes", ui.Box { justify: .Center, align: .Center, gap: 8.0 }) { mut v =>
+            for i in 0..colors.len() {
+                let style = v.style(ui.Style { radius: 14.0, bg: .Some(ink(visuals.swatch(colors[i]))), border_w: 2.0,
+                    border: .Some(ink(if i == look.color { ACCENT } else { 0x606064 })), ..touch_style() })
+                v.button_box("color$i", visuals.finish_name(colors[i]), .Fixed(28.0), .Fixed(28.0), style, .Inspect(.Color(i)))
+            }
+            label(mut v, visuals.finish_name(visuals.finish(id, look)), 13.0, TEXT, ui.FACE_MEDIUM)
+        }
+        if !parts.is_empty() {
+            v.row("parts", ui.Box { justify: .Center, gap: 6.0 }) { mut v =>
+                for i in 0..parts.len() {
+                    let style = v.style(button_style(i == look.control, 30.0))
+                    v.button_box("part$i", parts[i].name, .Fixed(84.0), .Fixed(30.0), style, .Inspect(.Control(i)))
+                }
+            }
+            label(mut v, parts[look.control].detail, 12.0, SUB, ui.FACE_REGULAR)
+        }
+        action_button(mut v, "done", "Done", 94.0, .Inspect(.Close))
+    }
+}
