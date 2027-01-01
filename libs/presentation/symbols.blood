@@ -1,0 +1,23 @@
+namespace visuals
+
+pub fn bars(a: headset.Action, emit: (u64, f32) -> ()) {
+    if a is .Anc(mode) {
+        let wave = [4.0f32, 8.0, 12.0, 6.0, 3.0, 7.0, 11.0, 5.0, 3.0]
+        for i in 0..17 {
+            let n = if i > 8 { 16-i } else { i }
+            let h = if mode == .Off { 0.6 } else if mode == .Transparency { wave[8-n] } else if n > 3 { 0.6 } else { wave[n] }
+            emit(i, h)
+        }
+    } else if a is .Preset(p) {
+        for i in 0..13 {
+            let t = i.to_f32()/12.0
+            let level = match p {
+                .Bass => 6.0 + 16.0*(1.0-t)*(1.0-t)
+                .Treble => 6.0 + 16.0*t*t
+                .Voice => 6.0 + 16.0*std.f32.pow(std.f32.sin(t*3.14159), 3.0)
+                .Balanced => 13.0
+            }
+            emit(i, level)
+        }
+    }
+}

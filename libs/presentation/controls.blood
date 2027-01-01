@@ -1,0 +1,41 @@
+namespace visuals
+
+// Renderers choose the layout, while these definitions keep the labels,
+// ordering and device actions paired across the two interfaces.
+pub struct Choice { pub label: str, pub action: headset.Action }
+
+pub const PRESETS: [Choice; 4] = [
+    Choice { label: "Balanced", action: .Preset(.Balanced) },
+    Choice { label: "Bass", action: .Preset(.Bass) },
+    Choice { label: "Treble", action: .Preset(.Treble) },
+    Choice { label: "Voice", action: .Preset(.Voice) }
+]
+
+pub const GENRES: [Choice; 5] = [
+    Choice { label: "Rock", action: .Listening(.Rock) },
+    Choice { label: "Electronic", action: .Listening(.Electronic) },
+    Choice { label: "Pop", action: .Listening(.Pop) },
+    Choice { label: "Vocals", action: .Listening(.Vocals) },
+    Choice { label: "Classical", action: .Listening(.Classical) }
+]
+
+pub const STRENGTHS: [Choice; 4] = [
+    Choice { label: "Low", action: .Anc(.Low) },
+    Choice { label: "Mid", action: .Anc(.Mid) },
+    Choice { label: "High", action: .Anc(.High) },
+    Choice { label: "Adaptive", action: .Anc(.Adaptive) }
+]
+
+pub struct Switch { pub title: str, pub note: str, pub on: headset.Action, pub off: headset.Action }
+
+pub const SWITCHES: [Switch; 3] = [
+    Switch { title: "Wear detection", note: "Pause when removed, resume when worn.", on: .Wear(true), off: .Wear(false) },
+    Switch { title: "Low latency", note: "Reduce audio delay for games and video.", on: .Latency(true), off: .Latency(false) },
+    Switch { title: "Dual connection", note: "Connect to two devices at once.", on: .Dual(true), off: .Dual(false) }
+]
+
+pub fn clock_text(seconds: i32) -> str {
+    let rest = seconds % 60
+    let pad = if rest < 10 { "0" } else { "" }
+    "${seconds / 60}:$pad$rest"
+}

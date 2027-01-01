@@ -2,6 +2,7 @@
 /.build/
 /pkg/
 /site/headset/
+/site/presentation/
 /site/out/
 /site/preview.wasm
 /nothing

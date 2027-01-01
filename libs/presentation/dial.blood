@@ -1,0 +1,39 @@
+namespace visuals
+
+pub const DIAL_START: f32 = 2.3561945
+pub const DIAL_SPAN: f32 = 4.712389
+pub const VOLUME_STEP: i32 = 2
+
+pub fn volume(n: i32) -> i32 { if n < 0 { 0 } else if n > 100 { 100 } else { n } }
+
+// A relative drag never jumps to the position where the pointer landed.
+pub fn drag_volume(initial: i32, dy: f32) -> i32 {
+    volume(initial - std.f32.round(dy / 1.6).to_i32())
+}
+
+pub fn dial_angle(level: i32) -> f32 {
+    DIAL_START + DIAL_SPAN * volume(level).to_f32()/100.0
+}
+
+@derive(Copy)
+pub struct Tick {
+    pub x: f32, pub y: f32, pub end_x: f32, pub end_y: f32
+    pub major: bool, pub lit: bool
+}
+
+pub fn dial_ticks(size: f32, level: i32, emit: Tick -> ()) {
+    let mid = size*0.5
+    let angle = dial_angle(level)
+    for i in 0..51 {
+        let a = DIAL_START + i.to_f32()*DIAL_SPAN/50.0
+        let major = i%5 == 0
+        let inner = mid * (if major { 0.86 } else { 0.91 })
+        let x = std.f32.cos(a)
+        let y = std.f32.sin(a)
+        emit(Tick {
+            x: mid + inner*x, y: mid + inner*y,
+            end_x: mid + (mid-2.0)*x, end_y: mid + (mid-2.0)*y,
+            major, lit: a <= angle
+        })
+    }
+}

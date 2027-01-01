@@ -7,13 +7,15 @@ mkdir -p ../.build
 exec 9>../.build/site.lock
 flock 9
 # Blood workspace members must be real directories inside the workspace.
-if [[ -e headset && ! -f headset/.staged ]]; then
-    echo 'Refusing to replace an unmanaged site/headset directory.' >&2
-    exit 1
-fi
-rm -rf -- headset
-cp -r ../libs/headset headset
-touch headset/.staged
+for lib in headset presentation; do
+    if [[ -e $lib && ! -f $lib/.staged ]]; then
+        echo "Refusing to replace an unmanaged site/$lib directory." >&2
+        exit 1
+    fi
+    rm -rf -- "$lib"
+    cp -r "../libs/$lib" "$lib"
+    touch "$lib/.staged"
+done
 blood pkg fetch
 blood pkg fetch --frozen
 blood check

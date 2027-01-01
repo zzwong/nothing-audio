@@ -1,0 +1,39 @@
+namespace visuals
+
+test "dial starts at zero and ends on the last major mark" {
+    let count = 0i32
+    let major = 0i32
+    let lit = 0i32
+    dial_ticks(158.0, 64) { tick =>
+        count += 1
+        if tick.major { major += 1 }
+        if tick.lit { lit += 1 }
+    }
+    assert count == 51 && major == 11 && lit == 33
+    assert dial_angle(-1) == DIAL_START
+    assert dial_angle(101) == dial_angle(100)
+    assert drag_volume(64, -16.0) == 74
+    assert drag_volume(64, 200.0) == 0
+    assert drag_volume(64, -200.0) == 100
+}
+
+test "EQ drag is relative to the original band across plot sizes" {
+    let b = headset.flat_curve()
+    let start = b[3]
+    let a = drag_band(b, 3, start, 10.0, -15.0, 500.0, 180.0)
+    assert a == drag_band(b, 3, start, 20.0, -30.0, 1000.0, 360.0)
+    assert a.half_db == 2 && a.hz > start.hz
+    b[3] = a
+    assert drag_band(b, 3, start, 1.0, 0.0, 500.0, 180.0) == start
+    assert drag_band(b, 3, start, 10.0, 0.0, 0.0, 180.0) == start
+    for band in b { assert std.f64.round(frequency_at(frequency_position(band.hz))).to_i32() == band.hz }
+}
+
+test "mode and preset illustrations retain their shape" {
+    let wave: Vec<f32> = []
+    bars(.Anc(.Transparency)) { _, h => wave.push(h) }
+    assert wave.len() == 17 && wave[0] == wave[16] && wave[8] == 4.0
+    let bass: Vec<f32> = []
+    bars(.Preset(.Bass)) { _, h => bass.push(h) }
+    assert bass.len() == 13 && bass[0] == 22.0 && bass[12] == 6.0
+}

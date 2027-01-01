@@ -37,14 +37,11 @@ priv fn move_node(mut d: Desktop, i: u64, band: headset.Band, done: bool) {
     } else { d.node = .Some(NodePreview { index: i, band }) }
 }
 
-priv fn min_hz(b: Vec<headset.Band>, i: u64) -> i32 { if i == 0 { 20 } else { b[i-1].hz + 1 } }
-priv fn max_hz(b: Vec<headset.Band>, i: u64) -> i32 { if i == 7 { 20000 } else { b[i+1].hz - 1 } }
-
 priv fn update_value(mut bands: Vec<headset.Band>, rail: Rail, value: i32) {
     match rail {
-        .Gain(i) => if i < bands.len() { bands[i].half_db = clamp(value, -12, 12) }
-        .Frequency(i) => if i < bands.len() { bands[i].hz = clamp(value, min_hz(bands, i), max_hz(bands, i)) }
-        .Quality(i) => if i < bands.len() { bands[i].q10 = clamp(value, 1, 100) }
+        .Gain(i) => visuals.adjust(mut bands, i, .Gain(value))
+        .Frequency(i) => visuals.adjust(mut bands, i, .Frequency(value))
+        .Quality(i) => visuals.adjust(mut bands, i, .Quality(value))
         _ => {}
     }
 }
@@ -54,20 +51,6 @@ priv fn edit_band(mut d: Desktop, rail: Rail, value: i32) {
     let bands = d.editor.clone()
     update_value(mut bands, rail, value)
     replace_curve(mut d, move bands)
-}
-
-priv fn gain_label(half: i32) -> str {
-    let sign = if half < 0 { "-" } else if half > 0 { "+" } else { "" }
-    let n = if half < 0 { -half } else { half }
-    let decimal = if n % 2 == 0 { "0" } else { "5" }
-    "$sign${n/2}.$decimal"
-}
-
-priv fn band_name(hz: i32) -> str {
-    if hz < 1000 { return "$hz" }
-    if hz % 1000 == 0 { return "${hz/1000}k" }
-    if hz % 100 == 0 { return "${hz/1000}.${(hz/100)%10}k" }
-    "$hz"
 }
 
 priv fn stepper(mut v: ui.View<Msg>, rail: Rail, title: str, number: str, value: i32, low: i32, high: i32, width: f32) {
@@ -113,7 +96,7 @@ priv fn band_keys(mut v: ui.View<Msg>, bands: Vec<headset.Band>, index: u64, wid
                 let style = v.style(ui.Style { radius: 8.0, bg: .Some(ink(if active { 0x462a26 } else { 0x242427 })),
                     border: .Some(if active { ink(ACCENT) } else { ui.Color.clear() }),
                     hover_bg: .Some(ink(if active { 0x55332f } else { 0x36363a })), ..button_style(false, 32.0) })
-                v.button_box("band$i", band_name(bands[i].hz), .Fill, .Fixed(32.0), style, .Select(i))
+                v.button_box("band$i", visuals.band_name(bands[i].hz), .Fill, .Fixed(32.0), style, .Select(i))
                 v.describe(if active { ui.SELECTED } else { 0u8 }, "Band ${i+1}, ${bands[i].hz} Hz")
             }
         }
@@ -145,13 +128,13 @@ priv fn draw_editor(mut v: ui.View<Msg>, d: Desktop, width: f32) {
         let original = d.editor[i]
         let col = if narrow { width } else { (width - 20.0)/3.0 }
         if narrow {
-            stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, min_hz(b,i), max_hz(b,i), col)
-            stepper(mut v, .Gain(i), "Gain", "${gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
+            stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, visuals.min_hz(b,i), visuals.max_hz(b,i), col)
+            stepper(mut v, .Gain(i), "Gain", "${visuals.gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
             stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
         } else {
             v.row("parameters", ui.Box { gap: 10.0 }) { mut v =>
-                stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, min_hz(b,i), max_hz(b,i), col)
-                stepper(mut v, .Gain(i), "Gain", "${gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
+                stepper(mut v, .Frequency(i), "Frequency", "${b[i].hz} Hz", original.hz, visuals.min_hz(b,i), visuals.max_hz(b,i), col)
+                stepper(mut v, .Gain(i), "Gain", "${visuals.gain_label(b[i].half_db)} dB", original.half_db, -12, 12, col)
                 stepper(mut v, .Quality(i), "Q factor", "${q/10}.${q%10}", original.q10, 1, 100, col)
             }
         }

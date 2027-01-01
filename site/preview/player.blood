@@ -36,11 +36,6 @@ priv fn playback(mut p: Player, event: Transport) {
     }
 }
 
-priv fn clock(seconds: i32) -> str {
-    let n = seconds%60
-    if n < 10 { "${seconds/60}:0$n" } else { "${seconds/60}:$n" }
-}
-
 priv fn player_button(mut v: web.View<Msg>, key: str, label: str, path_data: str, event: Transport) {
     v.el("button", key: key, id: key, label: label, title: label) { v =>
         v.on_click(.Playback(event))
@@ -73,14 +68,14 @@ priv fn player(s: State, mut v: web.View<Msg>) {
             player_button(mut v, "next", "Next track", "M18 5v14M6 5l10 7-10 7z", .Skip)
         }
         v.div(class: "timeline") { v =>
-            v.text(clock(p.position))
+            v.text(visuals.clock_text(p.position))
             v.el("input", key: "seek", label: "Seek") { v =>
                 v.attr("type", "range"); v.attr("min", "0"); v.attr("max", "$end")
                 v.attr("style", "--progress:${p.position*100/end}%")
                 v.value("${p.position}")
                 v.on(web.INPUT) { e => .Some(.Playback(.Seek(std.num.parse_i32(e.value) ?? 0))) }
             }
-            v.text(clock(end))
+            v.text(visuals.clock_text(end))
         }
         v.div(class: "routes") { v =>
             player_button(mut v, "source", "Playback source", "M9 17V6l11-2v11M9 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0", .Open(.Source))

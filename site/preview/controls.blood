@@ -1,7 +1,20 @@
 namespace preview
 
+priv fn css_color(rgb: u32) -> str {
+    "#${web.hex_encode([(rgb >> 16).to_u8(), ((rgb >> 8) & 255).to_u8(), (rgb & 255).to_u8()])}"
+}
+
+priv fn theme() -> str {
+    let css = "--paper:${css_color(visuals.PAPER)};--sub:${css_color(visuals.SUB)};--surface:${css_color(visuals.SURFACE)};"
+    css.push("--ink:${css_color(visuals.TEXT)};--red:${css_color(visuals.ACCENT)};--line:${css_color(visuals.LINE)};--dial-red:${css_color(visuals.DIAL_RED)};")
+    css.push("--panel-w:${visuals.PANEL_WIDTH}px;--panel-h:${visuals.PANEL_HEIGHT}px;--dial-size:${visuals.DIAL_SIZE}px;")
+    css.push("--tile-h:${visuals.TILE_HEIGHT}px;--section-size:${visuals.SECTION_SIZE}px")
+    css
+}
+
 priv fn draw(s: State, mut v: web.View<Msg>) {
     v.div(id: "console") { v =>
+        v.attr("style", theme())
         equipment(s, mut v)
         v.div(class: "settings") { v =>
             if s.draft.is_empty() { sound(s, mut v) } else { editor(s, mut v) }
@@ -25,27 +38,26 @@ priv fn option(mut v: web.View<Msg>, s: headset.Status, label: str, a: headset.A
     }
 }
 
-priv fn toggle(mut v: web.View<Msg>, s: headset.Status, label: str, on: headset.Action, off: headset.Action) {
+priv fn toggle(mut v: web.View<Msg>, s: headset.Status, item: visuals.Switch) {
+    let on = item.on
+    let label = item.title
     if !headset.available(on, s) { return }
     let active = headset.selected(on, s)
     v.el("button", key: label, role: "switch", label: label) { v =>
         v.attr("aria-checked", if active { "true" } else { "false" })
-        v.on_click(.Setting(if active { off } else { on }))
-        let detail = match on {
+        v.on_click(.Setting(if active { item.off } else { on }))
+        match on {
             .Wear(_) => {
                 glyph(mut v, "M4 14v-2a8 8 0 0 1 16 0v2M3 13h3v6H3zM18 13h3v6h-3z")
-                "Pause when removed, resume when worn."
             }
             .Latency(_) => {
                 glyph(mut v, "M14 2L5 13h7l-2 9 9-12h-7z")
-                "Reduce audio delay for games and video."
             }
             _ => {
                 glyph(mut v, "M14.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M22.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0")
-                "Connect to two devices at once."
             }
         }
-        v.span { v => v.text(label); v.tag("small") { v => v.text(detail) } }
+        v.span { v => v.text(label); v.tag("small") { v => v.text(item.note) } }
     }
 }
 
@@ -63,10 +75,7 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
                 }
                 if cancel && headset.available(.Anc(.Low), s) {
                     v.div(class: "segments strength", role: "group", label: "Strength") { v =>
-                        option(mut v, s, "High", .Anc(.High))
-                        option(mut v, s, "Mid", .Anc(.Mid))
-                        option(mut v, s, "Low", .Anc(.Low))
-                        option(mut v, s, "Adaptive", .Anc(.Adaptive))
+                        for item in visuals.STRENGTHS { option(mut v, s, item.label, item.action) }
                     }
                 } else if !cancel {
                     v.cls_text("div", "mode-note", if s.anc == .Some(.Off) { "Noise processing is off." } else { "Hear your surroundings while listening." })
@@ -84,15 +93,8 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
                 v.text("Advanced EQ active")
                 v.button("bypass", "Return to presets", .Setting(.Bypass))
             } else {
-                option(mut v, s, "Balanced", .Preset(.Balanced))
-                option(mut v, s, "Bass", .Preset(.Bass))
-                option(mut v, s, "Treble", .Preset(.Treble))
-                option(mut v, s, "Voice", .Preset(.Voice))
-                option(mut v, s, "Rock", .Listening(.Rock))
-                option(mut v, s, "Electronic", .Listening(.Electronic))
-                option(mut v, s, "Pop", .Listening(.Pop))
-                option(mut v, s, "Vocals", .Listening(.Vocals))
-                option(mut v, s, "Classical", .Listening(.Classical))
+                for item in visuals.PRESETS { option(mut v, s, item.label, item.action) }
+                for item in visuals.GENRES { option(mut v, s, item.label, item.action) }
             }
         }
         if headset.available(.Spatial(.Off), s) {
@@ -106,9 +108,7 @@ priv fn sound(state: State, mut v: web.View<Msg>) {
             }
         }
         v.div(class: "toggles") { v =>
-            toggle(mut v, s, "Wear detection", .Wear(true), .Wear(false))
-            toggle(mut v, s, "Low latency", .Latency(true), .Latency(false))
-            toggle(mut v, s, "Dual connection", .Dual(true), .Dual(false))
+            for item in visuals.SWITCHES { toggle(mut v, s, item) }
         }
     }
 }

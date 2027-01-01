@@ -7,15 +7,13 @@ priv fn dial_point(x: f32, r: f32, angle: f32) -> ui.canvas.Pt {
 priv fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
     let mid = size * 0.5
     let center = ui.canvas.Pt.new(mid, mid)
-    let begin: f32 = 2.3561945
-    let span: f32 = 4.712389
-    let angle = begin + span * clamp(level, 0, 100).to_f32()/100.0
-    let red: u32 = if muted { 0x777777 } else { 0xe33c2b }
-    for i in 0..51 {
-        let a = begin + i.to_f32() * span/50.0
-        let long = i%5 == 0
-        c.line(dial_point(mid, mid * (if long { 0.86 } else { 0.91 }), a), dial_point(mid, mid-2.0, a),
-            stroke(if a <= angle { red } else { 0xaaa9a3 }, if long { 2.2 } else { 1.25 }))
+    let begin = visuals.DIAL_START
+    let span = visuals.DIAL_SPAN
+    let angle = visuals.dial_angle(level)
+    let red: u32 = if muted { 0x777777 } else { visuals.DIAL_RED }
+    visuals.dial_ticks(size, level) { tick =>
+        line(mut c, tick.x, tick.y, tick.end_x, tick.end_y,
+            if tick.major { 2.2 } else { 1.25 }, if tick.lit { red } else { 0xaaa9a3 })
     }
     let radius = mid*0.72
     c.arc(center, mid*0.79, begin, begin+span, stroke(0xc6c5bd, 2.5))
@@ -32,7 +30,7 @@ priv fn dial_face(mut c: ui.canvas.Ctx, size: f32, level: i32, muted: bool) {
 }
 
 priv fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
-    let current = clamp(d.track.volume, 0, 100)
+    let current = visuals.volume(d.track.volume)
     let rail = Rail.Volume(d.track.output)
     let level = shown(d, rail, current)
     let muted = d.track.muted == 1
@@ -42,8 +40,7 @@ priv fn volume_dial(mut v: ui.View<Msg>, d: Desktop, size: f32) {
         v.button_box("knob", "Headphone volume", .Fill, .Fill, clear, .Set(rail, clamp(current+1, 0, 100)))
         v.describe(0, "$level percent")
         v.on_drag { ev =>
-            // Relative vertical travel avoids jumps when grabbing the knob near its ends.
-            let next = clamp(current - std.f32.round(ev.dy / 1.6).to_i32(), 0, 100)
+            let next = visuals.drag_volume(current, ev.dy)
             match ev.kind {
                 .Cancel => .Some(.Cancel)
                 .End => if next != current { .Some(.Set(rail, next)) } else { .Some(.Cancel) }
@@ -114,7 +111,7 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
     let paper = v.style(ui.Style { bg: .Some(ink(PAPER)), radius: 18.0 })
     let lit = v.style(ui.Style { bg: .Some(ink(0x27272a)), radius: 1.5 })
     let dim = v.style(ui.Style { bg: .Some(ink(0xc5c4be)), radius: 1.5 })
-    v.col("equipment", ui.Box { w: .Fixed(278.0), h: .Fixed(562.0), style: paper, pad: ui.Insets.all(20.0), align: .Center, justify: .SpaceBetween }) { mut v =>
+    v.col("equipment", ui.Box { w: .Fixed(visuals.PANEL_WIDTH.to_f32()), h: .Fixed(visuals.PANEL_HEIGHT.to_f32()), style: paper, pad: ui.Insets.all(20.0), align: .Center, justify: .SpaceBetween }) { mut v =>
         connection(mut v, d)
         let title = device_title(s)
         label(mut v, title, if title.len() > 17 { 19.0 } else { 23.0 }, 0x1a1a1d, ui.FACE_SEMIBOLD)
@@ -139,9 +136,9 @@ priv fn device_panel(mut v: ui.View<Msg>, d: Desktop) {
             let over = v.hover_within(v.scope_id().child("dial-controls").child("volume-knob"))
             label(mut v, if t.muted == 1 { "VOLUME  /  MUTED" } else if over { "Drag up or down" } else { "VOLUME" }, 12.0, if over { 0x202024 } else { 0x464649 }, ui.FACE_MONO)
             v.row("dial-controls", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
-                paper_button(mut v, "down", "−", 32.0, .Set(.Volume(t.output), t.volume-2), false)
-                volume_dial(mut v, d, 158.0)
-                paper_button(mut v, "up", "+", 32.0, .Set(.Volume(t.output), t.volume+2), false)
+                paper_button(mut v, "down", "−", 32.0, .Set(.Volume(t.output), t.volume-visuals.VOLUME_STEP), false)
+                volume_dial(mut v, d, visuals.DIAL_SIZE.to_f32())
+                paper_button(mut v, "up", "+", 32.0, .Set(.Volume(t.output), t.volume+visuals.VOLUME_STEP), false)
             }
             mute_button(mut v, t)
         } else { label(mut v, "Audio output unavailable", 13.0, 0x535355, ui.FACE_REGULAR) }

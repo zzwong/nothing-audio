@@ -30,6 +30,19 @@ test "EQ clamps edits and applies only to the preview" {
     assert demo.state().draft[1].hz == 101 && demo.state().draft[1].half_db == -1
 }
 
+test "off-center EQ grabs preserve the starting frequency and ignore other pointers" {
+    let demo = web.TestApp.new(app(), Props {})?
+    demo.send(.Edit)
+    demo.send(.GrabBand(3, web.PointerEvent { pointer_id: 2, x: 123.0, y: 95.0 }))
+    demo.send(.Move(web.PointerEvent { pointer_id: 1, x: 130.0, y: 60.0, width: 600.0, height: 240.0 }))
+    assert demo.state().draft == headset.flat_curve()
+    demo.send(.Move(web.PointerEvent { pointer_id: 2, x: 123.0, y: 65.0, width: 600.0, height: 240.0 }))
+    assert demo.state().draft[3].hz == 500 && demo.state().draft[3].half_db == 3
+    demo.send(.Release(2))
+    demo.send(.Move(web.PointerEvent { pointer_id: 2, x: 145.0, y: 45.0, width: 600.0, height: 240.0 }))
+    assert demo.state().draft[3].half_db == 3
+}
+
 test "mode graphics track capabilities and the dial changes in two percent steps" {
     let demo = web.TestApp.new(app(), Props {})?
     let html = demo.render_html()

@@ -11,6 +11,7 @@ Desktop only ─┬─ MPRIS               song metadata, transport, seeking
 <h2 id="workspace">Workspace</h2>
 <ul>
 <li><a href="https://github.com/zzwong/nothing-audio/blob/main/libs/headset/package.blood">headset</a> has no host capabilities. It defines product profiles, optional readings, settings, frame and EQ codecs, and the <a href="https://github.com/zzwong/nothing-audio/blob/main/libs/headset/commands.blood">setting commands</a> a device can accept.</li>
+<li><a href="https://github.com/zzwong/nothing-audio/blob/main/libs/presentation/package.blood">presentation</a> defines the controls, theme, illustrations, dial and EQ gestures shared by the desktop and browser preview. It depends only on <code>headset</code>. Native Blood UI draws on a canvas; Blood Web renders HTML and SVG and sends edits only to the simulator.</li>
 <li><a href="https://github.com/zzwong/nothing-audio/blob/main/libs/linux-host/host.blood">linux-host</a> declares the radio, worker, window and media services. Its package owns the C sources.</li>
 <li><a href="https://github.com/zzwong/nothing-audio/blob/main/src/package.blood">The application</a> runs transactions, draws the desktop and formats CLI output. The desktop and its worker exchange typed state. Only the <a href="https://github.com/zzwong/nothing-audio/blob/main/src/format.blood">public report</a> converts missing readings to strings such as <code>unknown</code> or battery values of <code>-1</code>.</li>
 </ul>

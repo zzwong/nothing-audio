@@ -1,0 +1,54 @@
+namespace visuals
+
+// Frequencies are logarithmic across three decades. Coordinates are relative
+// to the plot, excluding the renderer-specific border and axis labels.
+pub fn frequency_position(hz: i32) -> f64 {
+    std.f64.ln(hz.to_f64()/20.0) / std.f64.ln(1000.0)
+}
+
+pub fn frequency_at(x: f64) -> f64 {
+    let t = if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+    20.0*std.f64.pow(1000.0, t)
+}
+
+pub fn min_hz(b: Vec<headset.Band>, i: u64) -> i32 { if i == 0 { 20 } else { b[i-1].hz + 1 } }
+pub fn max_hz(b: Vec<headset.Band>, i: u64) -> i32 { if i == 7 { 20000 } else { b[i+1].hz - 1 } }
+
+@derive(Copy)
+pub enum Edit { Frequency(i32), Gain(i32), Quality(i32) }
+
+priv fn clamp(n: i32, low: i32, high: i32) -> i32 {
+    if n < low { low } else if n > high { high } else { n }
+}
+
+pub fn adjust(mut bands: Vec<headset.Band>, i: u64, edit: Edit) {
+    if bands.len() != 8 || i >= 8 { return }
+    match edit {
+        .Frequency(hz) => bands[i].hz = clamp(hz, min_hz(bands, i), max_hz(bands, i))
+        .Gain(half_db) => bands[i].half_db = clamp(half_db, -12, 12)
+        .Quality(q10) => bands[i].q10 = clamp(q10, 1, 100)
+    }
+}
+
+// Use the band at press time, not the previous rounded pointer sample.
+pub fn drag_band(bands: Vec<headset.Band>, i: u64, start: headset.Band, dx: f32, dy: f32, width: f32, height: f32) -> headset.Band {
+    if bands.len() != 8 || i >= 8 || width <= 0.0 || height <= 0.0 { return start }
+    let x = frequency_position(start.hz) + (dx/width).to_f64()
+    let hz = if dx.abs() < 2.0 { start.hz } else { std.f64.round(frequency_at(x)).to_i32() }
+    let gain = start.half_db - std.f32.round(dy/(height/24.0)).to_i32()
+    headset.Band { hz: clamp(hz, min_hz(bands,i), max_hz(bands,i)), half_db: clamp(gain, -12, 12), q10: start.q10 }
+}
+
+pub fn gain_label(half: i32) -> str {
+    let sign = if half < 0 { "-" } else if half > 0 { "+" } else { "" }
+    let n = if half < 0 { -half } else { half }
+    let decimal = if n % 2 == 0 { "0" } else { "5" }
+    "$sign${n/2}.$decimal"
+}
+
+pub fn band_name(hz: i32) -> str {
+    if hz < 1000 { return "$hz" }
+    if hz % 1000 == 0 { return "${hz/1000}k" }
+    if hz % 100 == 0 { return "${hz/1000}.${(hz/100)%10}k" }
+    "$hz"
+}

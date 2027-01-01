@@ -16,7 +16,7 @@ pub struct State {
 }
 
 @derive(Copy)
-priv enum Drag { Dial(i32, f32, i32), Band(i32, u64) }
+priv enum Drag { Dial(i32, f32, i32), Band(i32, u64, headset.Band, f32, f32) }
 @derive(Copy)
 pub enum Parameter { Hz, Gain, Quality, Volume }
 pub enum Msg {
@@ -62,14 +62,11 @@ priv fn change(mut s: State, action: headset.Action) {
 priv fn clamp(n: i32, lo: i32, hi: i32) -> i32 { if n < lo { lo } else if n > hi { hi } else { n } }
 
 priv fn adjust(mut s: State, param: Parameter, value: i32) {
-    if param is .Volume { s.volume = clamp(value, 0, 100); return }
-    let i = s.selected
-    if i >= s.draft.len() { return }
     match param {
-        .Hz => s.draft[i].hz = clamp(value, lower(s.draft, i), upper(s.draft, i))
-        .Gain => s.draft[i].half_db = clamp(value, -12, 12)
-        .Quality => s.draft[i].q10 = clamp(value, 1, 100)
-        .Volume => {}
+        .Hz => visuals.adjust(mut s.draft, s.selected, .Frequency(value))
+        .Gain => visuals.adjust(mut s.draft, s.selected, .Gain(value))
+        .Quality => visuals.adjust(mut s.draft, s.selected, .Quality(value))
+        .Volume => s.volume = visuals.volume(value)
     }
 }
 
@@ -105,22 +102,20 @@ priv fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         }
         .GrabBand(i, e) => if e.button == 0 && i < s.draft.len() {
             s.selected = i
-            s.drag = .Some(.Band(e.pointer_id, i))
+            s.drag = .Some(.Band(e.pointer_id, i, s.draft[i], e.x, e.y))
             cmds.set_pointer_capture(.Select("#plot"), e.pointer_id)
         }
         .Move(e) => match s.drag {
             .Some(.Dial(id, start, volume)) if e.pointer_id == id => {
-                adjust(mut s, .Volume, volume + std.f32.round((start-e.y)/1.6).to_i32())
+                s.volume = visuals.drag_volume(volume, e.y-start)
             }
-            .Some(.Band(id, i)) if e.pointer_id == id && e.width > 0.0 && e.height > 0.0 => {
+            .Some(.Band(id, i, start, x, y)) if e.pointer_id == id && i < s.draft.len() => {
                 s.selected = i
-                let x = clamp((e.local_x/e.width*10000.0).to_i32(), 0, 10000)
-                adjust(mut s, .Hz, std.f64.round(20.0*std.f64.pow(1000.0, x.to_f64()/10000.0)).to_i32())
-                adjust(mut s, .Gain, std.f32.round(12.0 - 24.0*e.local_y/e.height).to_i32())
+                s.draft[i] = visuals.drag_band(s.draft, i, start, e.x-x, e.y-y, e.width, e.height)
             }
             _ => cmds.skip_draw()
         }
-        .Release(id) => if s.drag is .Some(.Dial(active, _, _)) | .Some(.Band(active, _)) && active == id { s.drag = .None }
+        .Release(id) => if s.drag is .Some(.Dial(active, _, _)) | .Some(.Band(active, _, _, _, _)) && active == id { s.drag = .None }
     }
 }
 

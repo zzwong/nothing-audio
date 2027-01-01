@@ -1,0 +1,14 @@
+namespace visuals
+
+pub const PAPER: u32 = 0xe7e6df
+pub const ACCENT: u32 = 0xff6858
+pub const TEXT: u32 = 0xf5f4ee
+pub const SUB: u32 = 0xaaaab1
+pub const LINE: u32 = 0x353538
+pub const SURFACE: u32 = 0x222225
+pub const DIAL_RED: u32 = 0xe33c2b
+pub const PANEL_WIDTH: u32 = 278
+pub const PANEL_HEIGHT: u32 = 562
+pub const DIAL_SIZE: u32 = 158
+pub const TILE_HEIGHT: u32 = 70
+pub const SECTION_SIZE: u32 = 18

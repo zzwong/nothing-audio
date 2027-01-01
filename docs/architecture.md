@@ -17,6 +17,7 @@ Desktop only ─┬─ MPRIS               song metadata, transport, seeking
 ## Workspace
 
 - [headset](../libs/headset/package.blood) has no host capabilities. It defines product profiles, optional readings, settings, frame and EQ codecs, and the [setting commands](../libs/headset/commands.blood) a device can accept.
+- [presentation](../libs/presentation/package.blood) defines the controls, theme, illustrations, dial and EQ gestures shared by the desktop and browser preview. It depends only on `headset`. Native Blood UI draws on a canvas; Blood Web renders HTML and SVG and sends edits only to the simulator.
 - [linux-host](../libs/linux-host/host.blood) declares the radio, worker, window and media services. Its package owns the C sources.
 - [The application](../src/package.blood) runs transactions, draws the desktop and formats CLI output. The desktop and its worker exchange typed state. Only the [public report](../src/format.blood) converts missing readings to strings such as `unknown` or battery values of `-1`.
 

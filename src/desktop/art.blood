@@ -44,25 +44,16 @@ priv fn headphones(mut c: ui.canvas.Ctx, t: ui.Time) {
 
 priv fn mode_symbol(mut c: ui.canvas.Ctx, a: headset.Action, mid: f32, active: bool) {
     let color = if active { ACCENT } else { 0xbcbcc3 }
-    if a is .Anc(m) {
-        let wave = [4.0f32, 8.0, 12.0, 6.0, 3.0, 7.0, 11.0, 5.0, 3.0]
-        for i in 0..17 {
-            let n = if i > 8 { 16-i } else { i }
-            let h = if m == .Off { 0.6 } else if m == .Transparency { wave[8-n] } else if n > 3 { 0.6 } else { wave[n] }
+    if a is .Anc(_) {
+        visuals.bars(a) { i, h =>
             let x = mid + (i.to_f32() - 8.0) * (if mid < 48.0 { 3.0 } else { 4.0 })
             line(mut c, x, 23.0-h, x, 23.0+h, 2.3, color)
         }
-    } else if a is .Preset(p) {
+    } else if a is .Preset(_) {
         let span = if mid < 43.0 { mid-10.0 } else { 32.0 }
-        for i in 0..13 {
+        visuals.bars(a) { i, level =>
             let t = i.to_f32()/12.0
             let x = mid + span*(2.0*t-1.0)
-            let level = match p {
-                .Bass => 6.0 + 16.0*(1.0-t)*(1.0-t)
-                .Treble => 6.0 + 16.0*t*t
-                .Voice => 6.0 + 16.0*std.f32.pow(std.f32.sin(t*3.14159), 3.0)
-                .Balanced => 13.0
-            }
             line(mut c, x, 34.0, x, 34.0-level, 2.5, color)
         }
     }

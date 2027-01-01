@@ -123,12 +123,6 @@ priv fn transport(mut v: ui.View<Msg>, track: Track, key: str, op: u32) {
     }
 }
 
-priv fn clock_text(seconds: i32) -> str {
-    let rest = seconds % 60
-    let pad = if rest < 10 { "0" } else { "" }
-    "${seconds / 60}:$pad$rest"
-}
-
 priv fn cover(mut v: ui.View<Msg>, track: Track) {
     if !track.image.is_none() {
         v.image("cover", ui.Size { w: 52.0, h: 52.0 }, track.image)
@@ -154,9 +148,9 @@ priv fn timeline(mut v: ui.View<Msg>, d: Desktop, width: f32) {
     let rail = Rail.Seek(d.track.stamp)
     let position = shown(d, rail, (d.track.position / 1000000).to_i32())
     v.row("timeline", ui.Box { align: .Center, gap: 4.0 }) { mut v =>
-        v.text_box("elapsed", clock_text(position), .Fixed(40.0), .Fixed(16.0), time)
+        v.text_box("elapsed", visuals.clock_text(position), .Fixed(40.0), .Fixed(16.0), time)
         slider(mut v, rail, "Seek", width-88.0, position, 0, end, 5, (d.track.stamp & 16) != 0)
-        v.text_box("duration", clock_text(end), .Fixed(40.0), .Fixed(16.0), time)
+        v.text_box("duration", visuals.clock_text(end), .Fixed(40.0), .Fixed(16.0), time)
     }
 }
 

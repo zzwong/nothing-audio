@@ -11,23 +11,13 @@ priv fn glyph(mut v: web.View<Msg>, d: str) {
 
 priv fn symbol(mut v: web.View<Msg>, a: headset.Action) {
     let d = ""
-    if a is .Anc(mode) {
-        let wave = [40i32, 80, 120, 60, 30, 70, 110, 50, 30]
-        for i in 0..17 {
-            let n = if i > 8 { 16-i } else { i }
-            let h = if mode == .Off { 6 } else if mode == .Transparency { wave[8-n] }
-                else if n > 3 { 6 } else { wave[n] }
+    if a is .Anc(_) {
+        visuals.bars(a) { i, level =>
+            let h = (level*10.0).to_i32()
             d.push("M${30+40*i} ${130-h}V${130+h}")
         }
-    } else if a is .Preset(p) {
-        for i in 0..13 {
-            let t = i.to_f32()/12.0
-            let level = match p {
-                .Bass => 6.0 + 16.0*(1.0-t)*(1.0-t)
-                .Treble => 6.0 + 16.0*t*t
-                .Voice => 6.0 + 16.0*std.f32.pow(std.f32.sin(t*3.14159), 3.0)
-                .Balanced => 13.0
-            }
+    } else if a is .Preset(_) {
+        visuals.bars(a) { i, level =>
             d.push("M${30+640*i/12} 240V${240-(level*10.0).to_i32()}")
         }
     } else { return }
@@ -40,18 +30,20 @@ priv fn symbol(mut v: web.View<Msg>, a: headset.Action) {
 priv fn ticks(mut v: web.View<Msg>, level: i32) {
     let lit = ""
     let dim = ""
-    for i in 0..51 {
-        let angle = 2.3561945 + 4.712389*i.to_f32()/50.0
-        let r = if i%5 == 0 { 68.0 } else { 72.0 }
-        let x = std.f32.cos(angle)
-        let y = std.f32.sin(angle)
-        let mark = "M${79.0+r*x} ${79.0+r*y}L${79.0+77.0*x} ${79.0+77.0*y}"
-        if i.to_i32()*2 <= level { lit.push(mark) } else { dim.push(mark) }
+    let major = ""
+    let major_dim = ""
+    visuals.dial_ticks(158.0, level) { tick =>
+        let mark = "M${tick.x} ${tick.y}L${tick.end_x} ${tick.end_y}"
+        if tick.major {
+            if tick.lit { major.push(mark) } else { major_dim.push(mark) }
+        } else if tick.lit { lit.push(mark) } else { dim.push(mark) }
     }
     v.el("svg", decorative: true) { v =>
         v.attr("viewBox", "0 0 158 158")
         v.el("path") { v => v.attr("d", lit) }
         v.el("path") { v => v.attr("d", dim); v.attr("stroke", "#aaa9a3") }
+        v.el("path") { v => v.attr("d", major); v.attr("stroke-width", "2.2") }
+        v.el("path") { v => v.attr("d", major_dim); v.attr("stroke-width", "2.2"); v.attr("stroke", "#aaa9a3") }
     }
 }
 
@@ -59,7 +51,7 @@ priv fn volume(mut v: web.View<Msg>, s: State) {
     v.div(class: "dial-panel") { v =>
         v.cls_text("span", "volume-label", if s.muted { "Volume / Muted" } else { "Volume" })
         v.div(class: "dial-row") { v =>
-            v.button("less", "−", .Adjust(.Volume, s.volume-2), label: "Decrease volume")
+            v.button("less", "−", .Adjust(.Volume, s.volume-visuals.VOLUME_STEP), label: "Decrease volume")
             v.div(key: "dial", id: "level", class: if s.muted { "muted" } else { "" }, title: "Drag up or down") { v =>
                 v.attr("style", "--level:${s.volume.to_f64()*2.7}deg")
                 v.on(web.POINTER_DOWN) { e => .Some(.Grab(e)) }
@@ -68,7 +60,7 @@ priv fn volume(mut v: web.View<Msg>, s: State) {
                 v.tag("output") { v => v.text("${s.volume}%") }
                 slider(mut v, "volume", "Volume", .Volume, s.volume, 0, 100, "${s.volume}%")
             }
-            v.button("more", "+", .Adjust(.Volume, s.volume+2), label: "Increase volume")
+            v.button("more", "+", .Adjust(.Volume, s.volume+visuals.VOLUME_STEP), label: "Increase volume")
         }
         v.el("button", id: "mute", key: "mute") { v =>
             v.on_click(.Mute); v.text(if s.muted { "Unmute" } else { "Mute" })
